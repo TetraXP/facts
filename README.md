@@ -4,7 +4,7 @@
 
 Write each true fact about your business once: a price, a phone number, an edition size, a shipping time. facts then reads your pages, docs and emails and lists every place that says something different.
 
-Made by [XPRMTS Studio](https://xprmts.studio).
+Made by [XPRMTS Studio](https://xprmts.studio), where it checks the [xprmts.com](https://xprmts.com) shop theme: 165 template files against seven rulings on returns, shipping times and names.
 
 ## Try it
 
