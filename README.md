@@ -38,13 +38,19 @@ old-product-name
 
 The command exits with code 1 because something differs. Fix the three files and it prints `All clear` and exits with 0.
 
-**For your own project.** In your project's folder:
+**For your own project, with nothing to clone.** In your project's folder:
 
 ```
-node /path/to/facts/bin/facts.mjs init
+npx --yes github:TetraXP/facts init
 ```
 
-That writes a small `facts.json` with comments. Edit the facts, then run `node /path/to/facts/bin/facts.mjs check`.
+That writes a small `facts.json` with comments. Edit the facts, then run:
+
+```
+npx --yes github:TetraXP/facts check
+```
+
+`npx` comes with Node.js. It fetches this tool from GitHub and runs it, and puts nothing in your project. If you cloned the repository instead, `node /path/to/facts/bin/facts.mjs check` does the same.
 
 ## How it works
 
@@ -167,7 +173,7 @@ Drop `--offline` to fetch the pages listed under `urls` as well. A red cross on 
 npm test
 ```
 
-91 tests, no network and no install step. They build invented folders, start a local web server on a random port for the URL tests, and cover stale values, normalising, `never`, `must_appear_in`, HTML, Markdown and template tricks (scripts, styles, comments, attributes, entities, wrapped lines, Liquid comment blocks), file encodings, bad patterns, slow inputs and the exit codes. They were run on Node 24.
+92 tests, no network and no install step. They build invented folders, start a local web server on a random port for the URL tests, and cover stale values, normalising, `never`, `must_appear_in`, HTML, Markdown and template tricks (scripts, styles, comments, attributes, entities, wrapped lines, Liquid comment blocks), file encodings, bad patterns, slow inputs and the exit codes. They were run on Node 24.
 
 ## What it does not do
 

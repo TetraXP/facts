@@ -4,6 +4,7 @@
   "description": "Write each true fact once. Find every page, doc and email that says something else.",
   "type": "module",
   "bin": { "facts": "bin/facts.mjs" },
+  "files": ["bin", "src"],
   "engines": { "node": ">=20" },
   "scripts": {
     "test": "node --test",
