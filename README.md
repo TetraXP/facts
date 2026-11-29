@@ -123,6 +123,7 @@ A misspelt setting name is an error, not a silent no-op.
 ### How files are read
 
 - HTML (`.html`, `.htm`, or anything that starts like a web page) is reduced to visible text first. Comments, `<script>`, `<style>` and `<template>` blocks and all tags are dropped, so attribute values (`alt`, `title`, `content`) are ignored. Entities such as `&amp;`, `&#36;` and the Latin-1 names (`&eacute;`, `&nbsp`, with or without the closing semicolon) are decoded once. Tags that are not block-level, including `<font>` and custom elements, do not break a sentence.
+- Template files (`.liquid`, `.njk`, `.twig`, `.jinja`, `.j2`) are read the way a visitor sees the page: comment blocks (`{% comment %}`, `{% # note %}`, `{# note #}`), logic tags (`{% if %}`) and `{% javascript %}`, `{% stylesheet %}` and `{% style %}` blocks are dropped, then the HTML around them is reduced like any web page. Output tags such as `{{ price }}` stay as written. List these files in `files`, for example `"theme/**/*.liquid"`: they are not read by default.
 - Markdown (`.md`, `.markdown`) is read the way a reader sees it: `**bold**`, `*italic*`, backticks, `\$` escapes and inline HTML tags are removed before matching.
 - Text is read as UTF-8. If a file is not valid UTF-8, it is read as Windows-1252 and a warning names the file. For web pages, the `charset` in the Content-Type header is used.
 - A file that cannot be opened (for example, no permission) is reported as unreadable and the run exits with 1.
@@ -166,7 +167,7 @@ Drop `--offline` to fetch the pages listed under `urls` as well. A red cross on 
 npm test
 ```
 
-82 tests, no network and no install step. They build invented folders, start a local web server on a random port for the URL tests, and cover stale values, normalising, `never`, `must_appear_in`, HTML and Markdown tricks (scripts, styles, comments, attributes, entities, wrapped lines), file encodings, bad patterns, slow inputs and the exit codes. They were run on Node 24.
+91 tests, no network and no install step. They build invented folders, start a local web server on a random port for the URL tests, and cover stale values, normalising, `never`, `must_appear_in`, HTML, Markdown and template tricks (scripts, styles, comments, attributes, entities, wrapped lines, Liquid comment blocks), file encodings, bad patterns, slow inputs and the exit codes. They were run on Node 24.
 
 ## What it does not do
 

@@ -88,6 +88,18 @@ export function htmlToText(html) {
   return decodeEntities(stripped);
 }
 
+// Template files (Liquid, Jinja, Twig, Nunjucks) shown as a visitor reads them: comments and logic tags
+// are dropped, then the HTML around them is reduced. Removed parts keep their newlines.
+const blank = (m) => m.replace(/[^\n]/g, "");
+export function templateToText(src) {
+  const t = src
+    .replace(/\{%-?\s*comment\s*-?%\}[\s\S]*?(?:\{%-?\s*endcomment\s*-?%\}|$)/g, blank)
+    .replace(/\{%-?\s*(javascript|stylesheet|style)\s*-?%\}[\s\S]*?(?:\{%-?\s*end\1\s*-?%\}|$)/g, blank)
+    .replace(/\{#[\s\S]{0,20000}?#\}/g, blank)
+    .replace(/\{%[\s\S]{0,20000}?%\}/g, blank);
+  return htmlToText(t);
+}
+
 // Markdown shown as a reader sees it: inline HTML, emphasis marks, backticks and backslash escapes are gone.
 // Only characters other than newlines are removed, so line numbers stay right.
 export function markdownToText(md) {

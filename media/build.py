@@ -24,7 +24,7 @@ hero(out("hero.svg"), "facts", "Write each fact once.", "Find every page that", 
          (4, 0, 5.1, [("  about.html line 7 says 415.555.0100", "red")]),
          (5, 0, 6.2, [("3 problems found.", "red"), (" 6 statements agree.", "mid")]),
      ],
-     foot="XPRMTS Studio  ·  82 tests  ·  0 dependencies", loop=13,
+     foot="XPRMTS Studio  ·  91 tests  ·  0 dependencies", loop=13,
      alt="facts: write each fact once, find every page that disagrees. A real run on an example shop: the fact file says the starting price is 18 but the FAQ says 15; it says the phone number is 415 555 0134 but the about page says 415.555.0100. 3 problems found, 6 statements agree.")
 
 steps(out("how.svg"), [

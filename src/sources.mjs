@@ -2,7 +2,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { FactsError } from "./config.mjs";
-import { htmlToText, markdownToText, looksLikeHtml, stripControls } from "./text.mjs";
+import { htmlToText, markdownToText, templateToText, looksLikeHtml, stripControls } from "./text.mjs";
 
 const MAX_BYTES = 5_000_000;
 export const USER_AGENT = "facts-check/1.0 (consistency checker; reads only pages its owner listed)";
@@ -57,7 +57,7 @@ export function decodeBytes(buf, charset) {
 const FALLBACK = (id) => `${id} is not valid UTF-8, so it was read as Windows-1252 (Latin-1) text.`;
 
 function reduce(id, text, kind) {
-  const reduced = kind === "html" ? htmlToText(text) : kind === "md" ? markdownToText(text) : text;
+  const reduced = kind === "template" ? templateToText(text) : kind === "html" ? htmlToText(text) : kind === "md" ? markdownToText(text) : text;
   return stripControls(reduced);
 }
 
@@ -91,7 +91,8 @@ export function readLocal(baseDir, rel) {
     const buf = readFileSync(full);
     if (buf.subarray(0, 8000).includes(0)) return { id: rel, skipped: "it is not a text file" };
     const { text, fallback } = decodeBytes(buf);
-    const kind = /\.html?$|\.xhtml$/i.test(rel) || looksLikeHtml(text) ? "html" : /\.(md|markdown)$/i.test(rel) ? "md" : "text";
+    const kind = /\.(liquid|njk|twig|jinja2?|j2)$/i.test(rel) ? "template"
+      : /\.html?$|\.xhtml$/i.test(rel) || looksLikeHtml(text) ? "html" : /\.(md|markdown)$/i.test(rel) ? "md" : "text";
     return { id: rel, text: reduce(rel, text, kind), ...(fallback ? { warning: FALLBACK(rel) } : {}) };
   } catch (err) {
     return { id: rel, error: err.code || err.message };
