@@ -1,0 +1,31 @@
+// The one place the shop's true facts live. Run "node ../../bin/facts.mjs" in this folder.
+{
+  "ignore": ["facts.json"],
+  "facts": [
+    {
+      "name": "starting-price",
+      "value": "18",
+      // "number" reads $18.00 as 18 and $1,800 as 1800. A trailing letter, as in $18k, is kept so it is reported.
+      "normalize": "number",
+      // Any sentence like "candles start at $18" or "from $18" is checked.
+      "find": "candles? (?:start|begin|are) (?:at |from )?\\$(\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?[a-z]*)",
+      "must_appear_in": ["index.html"]
+    },
+    {
+      "name": "support-phone",
+      "value": "415 555 0134",
+      "normalize": "digits",
+      // The optional "+1" sits outside the brackets, so it is not part of the compared number.
+      "find": "(?:call|phone|text)[^\\d\\n]{0,25}(?:\\+?1[\\s.-]+)?(\\(?\\d{3}\\)?[\\s.-]*\\d{3}[\\s.-]*\\d{4})"
+    },
+    {
+      "name": "shipping-days",
+      "value": "3",
+      "find": "ships? within (\\d+) business days"
+    },
+    {
+      "name": "old-product-name",
+      "never": ["ember glow"]
+    }
+  ]
+}

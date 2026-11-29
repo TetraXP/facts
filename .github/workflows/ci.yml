@@ -1,0 +1,22 @@
+# Runs the syntax check and all tests on every push and pull request. It never deploys and uses no secrets.
+name: ci
+on: [push, pull_request]
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        node: [20, 24]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 1
+      # No install step: the tool has no dependencies.
+      - uses: actions/setup-node@v5
+        with:
+          node-version: ${{ matrix.node }}
+      - run: npm run check

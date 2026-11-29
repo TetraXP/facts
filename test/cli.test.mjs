@@ -1,0 +1,77 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { makeSite } from "../support/helpers.mjs";
+
+const bin = fileURLToPath(new URL("../bin/facts.mjs", import.meta.url));
+const run = (cwd, ...args) => spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
+const cfg = JSON.stringify({ facts: [{ name: "price", value: "25", find: "from \\$(\\d+)" }] });
+
+test("exit 0 when everything agrees, and check is the default command", () => {
+  const dir = makeSite({ "facts.json": cfg, "a.md": "from $25" });
+  const r = run(dir);
+  assert.equal(r.status, 0);
+  assert.match(r.stdout, /All clear: 1 statement agrees with facts\.json/);
+});
+
+test("exit 1 when anything differs, with the problem on stdout", () => {
+  const dir = makeSite({ "facts.json": cfg, "a.md": "x\nfrom $20" });
+  const r = run(dir, "check");
+  assert.equal(r.status, 1);
+  assert.match(r.stdout, /a\.md line 2 says "20"/);
+});
+
+test("--json prints machine output with the same exit code", () => {
+  const dir = makeSite({ "facts.json": cfg, "a.md": "from $20" });
+  const r = run(dir, "check", "--json");
+  assert.equal(r.status, 1);
+  const out = JSON.parse(r.stdout);
+  assert.equal(out.ok, false);
+  assert.equal(out.problems[0].line, 1);
+  assert.equal(out.summary.different, 1);
+});
+
+test("exit 2 and one plain sentence on stderr when the tool cannot run", () => {
+  const dir = makeSite({ "facts.json": JSON.stringify({ facts: [{ name: "bad", value: "1", find: "(" }] }), "a.md": "x" });
+  const r = run(dir);
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /Fact "bad": the find pattern "\(" is not a valid regular expression/);
+  assert.equal(r.stderr.trim().split("\n").length, 1);
+  const missing = run(makeSite({ "a.md": "x" }));
+  assert.equal(missing.status, 2);
+  assert.match(missing.stderr, /Cannot read facts\.json\. Run "facts init"/);
+  assert.equal(run(dir, "--nope").status, 2);
+  assert.equal(run(dir, "frobnicate").status, 2);
+});
+
+test("--strict turns a warning into a failure", () => {
+  const dir = makeSite({ "facts.json": cfg, "a.md": "nothing relevant" });
+  assert.equal(run(dir).status, 0);
+  assert.equal(run(dir, "--strict").status, 1);
+});
+
+test("--config reads another file, and paths are relative to that file", () => {
+  const dir = makeSite({ "conf/site.json": cfg, "conf/a.md": "from $25", "a.md": "from $99" });
+  const r = run(dir, "--config", "conf/site.json");
+  assert.equal(r.status, 0);
+});
+
+test("init writes an example, then refuses to overwrite it", () => {
+  const dir = makeSite({});
+  const first = run(dir, "init");
+  assert.equal(first.status, 0);
+  assert.ok(existsSync(join(dir, "facts.json")));
+  const before = readFileSync(join(dir, "facts.json"), "utf8");
+  const again = run(dir, "init");
+  assert.equal(again.status, 2);
+  assert.match(again.stderr, /already exists/);
+  assert.equal(readFileSync(join(dir, "facts.json"), "utf8"), before);
+});
+
+test("--help and --version work", () => {
+  assert.match(run(process.cwd(), "--help").stdout, /Usage:/);
+  assert.match(run(process.cwd(), "--version").stdout, /^\d+\.\d+\.\d+/);
+});

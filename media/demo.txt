@@ -1,0 +1,18 @@
+$ cd examples/shop
+$ node ../../bin/facts.mjs check
+facts: 4 facts checked against 4 sources.
+
+starting-price  (facts.json says: "18")
+  faq.html line 6 says "15", but facts.json says "18".
+    "Our candles start at $15, and a gift set costs more."
+
+support-phone  (facts.json says: "415 555 0134")
+  about.html line 7 says "415.555.0100", but facts.json says "415 555 0134".
+    "Phone: 415.555.0100"
+
+old-product-name
+  emails/welcome.txt line 5 uses wording this fact forbids: "Ember Glow".
+    "New this season: Ember Glow, our cedar and smoke candle."
+
+3 problems found (2 different, 1 forbidden). 6 statements agree. 0 warnings.
+(exit code 1)
