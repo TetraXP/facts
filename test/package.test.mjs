@@ -1,5 +1,3 @@
-// The README tells people to run `npx --yes github:TetraXP/facts check`. That only works while the
-// package ships its command and every file the command loads.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync, existsSync } from "node:fs";

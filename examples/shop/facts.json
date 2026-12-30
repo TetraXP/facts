@@ -1,4 +1,4 @@
-// The one place the shop's true facts live. Run "node ../../bin/facts.mjs" in this folder.
+// Run node ../../bin/facts.mjs here to see three problems.
 {
   "ignore": ["facts.json"],
   "facts": [
@@ -7,7 +7,7 @@
       "value": "18",
       // "number" reads $18.00 as 18 and $1,800 as 1800. A trailing letter, as in $18k, is kept so it is reported.
       "normalize": "number",
-      // Any sentence like "candles start at $18" or "from $18" is checked.
+      // Matches "candles start at $18" and "candles are from $18".
       "find": "candles? (?:start|begin|are) (?:at |from )?\\$(\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?[a-z]*)",
       "must_appear_in": ["index.html"]
     },

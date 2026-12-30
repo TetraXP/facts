@@ -1,4 +1,3 @@
-// Reads and checks facts.json. Every problem here is a FactsError: one plain sentence.
 import { readFileSync } from "node:fs";
 import { dirname, resolve, basename } from "node:path";
 import { NORMALISERS } from "./text.mjs";
@@ -34,7 +33,7 @@ export function stripComments(text) {
       i--;
     } else out += c;
   }
-  // Second pass: a comma right before ] or } is allowed (people leave them behind).
+  // Second pass: a comma right before ] or } is allowed.
   let result = "";
   inString = false;
   for (let i = 0; i < out.length; i++) {
@@ -205,14 +204,12 @@ export function loadConfig(configPath) {
   return { ...parseConfig(text, path), configPath: path, baseDir: dirname(path) };
 }
 
-export const EXAMPLE = `// facts.json: write each true fact once. "facts check" finds every place that says something else.
-// Comments like this one are allowed. Run: facts check
+export const EXAMPLE = `// Run facts check from this directory. Paths are relative to this file.
 {
-  // Which local files to read (globs, relative to this file). Default: every .md, .html and .txt file.
   "files": ["**/*.md", "**/*.html", "**/*.txt"],
   "ignore": ["node_modules/**", "drafts/**"],
 
-  // Pages to fetch and read as well. Leave the list empty to stay offline.
+  // Only list trusted URLs. Use --offline to skip them.
   "urls": [],
 
   "facts": [
@@ -223,9 +220,7 @@ export const EXAMPLE = `// facts.json: write each true fact once. "facts check" 
       "normalize": "number",
       // One capture group (the parentheses) holds the part that must equal the value.
       "find": "(?:start|starting|from) (?:at )?\\\\$(\\\\d(?:[\\\\d,]*\\\\d)?(?:\\\\.\\\\d+)?[a-z]*)",
-      // Wording that must not appear anywhere:
       "never": ["old product name"]
-      // To demand that a file states this fact, add: "must_appear_in": ["README.md"]
     },
     {
       "name": "support-phone",

@@ -5,19 +5,19 @@ import { fileURLToPath } from "node:url";
 import { loadConfig, FactsError, EXAMPLE } from "../src/config.mjs";
 import { runCheck, formatReport } from "../src/check.mjs";
 
-const HELP = `facts: write each true fact once, find every place that says something else.
+const HELP = `facts: check files and web pages against the rules in facts.json.
 
 Usage:
   facts check [--config facts.json] [--json] [--offline] [--strict]
   facts init [path]        write a small example facts.json
   facts --help | --version
 
-check is the default command. Exit code 0: everything agrees. 1: something differs.
+check is the default command. Exit code 0: passed. 1: problems found or strict warnings.
 2: the tool could not run (see the message).
   --config, -c  path to the facts file (default: facts.json in this folder)
   --json        print the result as JSON
   --offline     do not fetch the "urls" pages
-  --strict      treat warnings (a pattern that matched nothing) as failures`;
+  --strict      fail on any warning`;
 
 function parse(argv) {
   const opts = { command: "check", config: "facts.json", json: false, offline: false, strict: false, rest: [] };
@@ -48,7 +48,7 @@ async function main(argv) {
   }
   if (opts.command === "init") {
     const target = resolve(opts.rest[0] || "facts.json");
-    if (existsSync(target)) throw new FactsError(`${opts.rest[0] || "facts.json"} already exists, so I left it alone. Delete it first or pass another path.`);
+    if (existsSync(target)) throw new FactsError(`${opts.rest[0] || "facts.json"} already exists. Pass a different path to facts init.`);
     try {
       writeFileSync(target, EXAMPLE);
     } catch (err) {

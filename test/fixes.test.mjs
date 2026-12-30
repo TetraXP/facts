@@ -18,7 +18,7 @@ const tag = { name: "tag", value: "15", find: "start at \\$(\\d+)" };
 const found = async (fact, files, options) => (await check({ facts: [fact] }, files, options)).result;
 
 // 1
-test("item 1: runs when started through a symlink", () => {
+test("runs when started through a symlink", () => {
   const dir = makeSite({ "facts.json": JSON.stringify({ facts: [price] }), "a.md": "from $20" });
   const link = join(dir, "facts-link.mjs");
   symlinkSync(bin, link);
@@ -28,7 +28,7 @@ test("item 1: runs when started through a symlink", () => {
 });
 
 // 2
-test("item 2: a space in a pattern matches wrapped, re-spaced and non-breaking text", async () => {
+test("a space in a pattern matches wrapped, re-spaced and non-breaking text", async () => {
   const files = {
     "a.html": "<p>Our candles start\n     at <strong>$15</strong></p>",
     "b.md": "Candles start\nat $15",
@@ -41,14 +41,14 @@ test("item 2: a space in a pattern matches wrapped, re-spaced and non-breaking t
   assert.equal(r.problems.length, 6);
 });
 
-test("item 2: author escapes and classes are not rewritten", async () => {
+test("author escapes and classes are not rewritten", async () => {
   const r = await found({ name: "p", value: "99", find: "a[ ]b\\sc (\\d+)" }, { "a.txt": "a b\tc 15\na  b c 16" });
   assert.deepEqual(r.problems.map((p) => p.found), ["15"]);
   assert.doesNotThrow(() => parse(JSON.stringify({ facts: [{ name: "x", value: "1", find: "a ?(\\d+) +b ( )" }] })));
 });
 
 // 3
-test("item 3: the shipped price pattern reads dollars and cents, thousands and suffixes", async () => {
+test("the shipped price pattern reads dollars and cents, thousands and suffixes", async () => {
   const fact = { name: "p", value: 18, find: "\\$(\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?[a-z]*)" };
   const r = await found(fact, { "a.txt": "$18 ok. $18.00 ok. $18.50 x. $18,000 x. $18k x. $1,800 x. $18, ok" });
   assert.deepEqual(r.problems.map((p) => p.found), ["18.50", "18,000", "18k", "1,800"]);
@@ -56,7 +56,7 @@ test("item 3: the shipped price pattern reads dollars and cents, thousands and s
 });
 
 // 4
-test("item 4: unknown, old and custom tags are inline; block tags still end a sentence", () => {
+test("unknown, old and custom tags are inline; block tags still end a sentence", () => {
   assert.equal(words("start at <font color=red>$15</font>"), "start at $15");
   assert.equal(words("start at <price-tag>$15</price-tag> <big>x</big><label>y</label>"), "start at $15 xy");
   assert.equal(words("$<nobr>15</nobr> <img src=coin.png>$15"), "$15 $15");
@@ -64,7 +64,7 @@ test("item 4: unknown, old and custom tags are inline; block tags still end a se
 });
 
 // 5
-test("item 5: Markdown emphasis, code, escapes and inline HTML do not hide a statement", async () => {
+test("Markdown emphasis, code, escapes and inline HTML do not hide a statement", async () => {
   const r = await found(tag, { "a.md": "start at **$15**\n\nstart at <b>$15</b>\n\nstart at \\$15\n\nstart at `$15`\n\n*candles* start at $15\n\n* a bullet\n* start at __$15__\n" });
   assert.equal(r.summary.agree, 6);
   assert.equal(markdownToText("a\n\n**b**\n`c`\n").split("\n").length, 5);
@@ -75,7 +75,7 @@ test("item 5: Markdown emphasis, code, escapes and inline HTML do not hide a sta
 });
 
 // 6
-test("item 6: number comparison is numeric and does not guess European formats", () => {
+test("number comparison is numeric and does not guess European formats", () => {
   const n = NORMALISERS.number;
   assert.notEqual(n("12,00"), n("1200"));
   assert.notEqual(n("1.200,00"), n("1200"));
@@ -89,7 +89,7 @@ test("item 6: number comparison is numeric and does not guess European formats",
 });
 
 // 7
-test("item 7: the init example phone pattern finds +1 and 1- forms, and digits drops a leading 1", async () => {
+test("the init example phone pattern finds +1 and 1- forms, and digits drops a leading 1", async () => {
   const phone = parse(EXAMPLE).facts[1];
   const hit = (text) => { phone.finds[0].re.lastIndex = 0; return phone.finds[0].re.exec(text)?.[1]; };
   assert.equal(NORMALISERS.digits(hit("Call +1 555 010 0199")), "5550100199");
@@ -99,7 +99,7 @@ test("item 7: the init example phone pattern finds +1 and 1- forms, and digits d
 });
 
 // 11
-test("item 11: facts init then facts check works in a folder with no README.md", () => {
+test("facts init then facts check works in a folder with no README.md", () => {
   const dir = makeSite({ "notes.txt": "Candles start at $25. Call (555) 010-0134." });
   assert.equal(run(dir, "init").status, 0);
   const r = run(dir, "check");
@@ -108,7 +108,7 @@ test("item 11: facts init then facts check works in a folder with no README.md",
 });
 
 // 8
-test("item 8: Latin-1 named entities decode, with or without the semicolon", async () => {
+test("Latin-1 named entities decode, with or without the semicolon", async () => {
   assert.equal(words("Caf&eacute; Glow &Eacute;t&eacute; &uuml;ber &frac12; &nbsp&amp&lt"), "Café Glow Été über ½ &<");
   assert.equal(words("&eacute;x &eacutex &bogus;"), "éx éx &bogus;");
   const r = await found({ name: "n", value: "x", find: "(café) glow" }, { "a.html": "<p>Caf&eacute; Glow</p>" });
@@ -118,7 +118,7 @@ test("item 8: Latin-1 named entities decode, with or without the semicolon", asy
 });
 
 // 9
-test("item 9: a Latin-1 file is read as Windows-1252 with a warning, not as All clear", async () => {
+test("a Latin-1 file is read as Windows-1252 with a warning, not as All clear", async () => {
   const dir = makeSite({});
   writeFileSync(join(dir, "a.txt"), Buffer.from("Prints from \xa320 and up.", "latin1"));
   writeFileSync(join(dir, "facts.json"), JSON.stringify({ facts: [{ name: "p", value: "25", find: "from £(\\d+)" }] }));
@@ -129,7 +129,7 @@ test("item 9: a Latin-1 file is read as Windows-1252 with a warning, not as All 
   assert.match(out.warnings[0].message, /^a\.txt is not valid UTF-8, so it was read as Windows-1252/);
 });
 
-test("item 9: a fetched page honours the charset in its Content-Type header", async () => {
+test("a fetched page honours the charset in its Content-Type header", async () => {
   const server = createServer((req, res) => {
     res.setHeader("content-type", req.url === "/h" ? "text/html; charset=ISO-8859-1" : "text/html");
     res.end(Buffer.from("<p>from \xa320</p>", "latin1"));
@@ -146,7 +146,7 @@ test("item 9: a fetched page honours the charset in its Content-Type header", as
 });
 
 // 10
-test("item 10: a JSON number value defaults to number normalising", async () => {
+test("a JSON number value defaults to number normalising", async () => {
   assert.equal(parse(JSON.stringify({ facts: [{ name: "p", value: 18.5, find: "(\\d+)" }] })).facts[0].normalize, "number");
   const r = await found({ name: "p", value: 18.5, find: "\\$([\\d.]+)" }, { "a.txt": "$18.50" });
   assert.equal(r.ok, true);
@@ -154,14 +154,14 @@ test("item 10: a JSON number value defaults to number normalising", async () => 
 });
 
 // 12
-test("item 12: a byte-order mark is ignored, and UTF-16 gets a plain message", () => {
+test("a byte-order mark is ignored, and UTF-16 gets a plain message", () => {
   const text = JSON.stringify({ facts: [price] });
   assert.equal(parse("\ufeff" + text).facts.length, 1);
   assert.throws(() => parse(Buffer.from("\ufeff" + text, "utf16le").toString("utf8")), (e) => e instanceof FactsError && /Save the file as UTF-8/.test(e.message));
 });
 
 // 13
-test("item 13: a broken glob and an unwritable init path give one sentence, exit 2", () => {
+test("a broken glob and an unwritable init path give one sentence, exit 2", () => {
   assert.throws(() => globToRegExp("**/*.{md,txt"), (e) => e instanceof FactsError && /no closing/.test(e.message));
   const dir = makeSite({ "facts.json": JSON.stringify({ files: ["**/*.{md,txt"], facts: [price] }), "a.md": "x" });
   const r = run(dir);
@@ -175,7 +175,7 @@ test("item 13: a broken glob and an unwritable init path give one sentence, exit
 });
 
 // 14
-test("item 14: ignore accepts a bare name, a trailing slash and a leading slash", async () => {
+test("ignore accepts a bare name, a trailing slash and a leading slash", async () => {
   const files = { "drafts/a.md": "from $1", "old/b.md": "from $2", "keep.md": "from $25", "x/drafts/c.md": "from $3", "notes.txt": "from $4" };
   for (const ignore of [["drafts", "/old/**", "notes.txt", "x/drafts/"], ["drafts/", "old/", "/notes.txt", "x/drafts"]]) {
     const r = await found(price, files, undefined).catch((e) => e);
@@ -187,13 +187,13 @@ test("item 14: ignore accepts a bare name, a trailing slash and a leading slash"
 });
 
 // 15
-test("item 15: <style-guide> and friends do not swallow the page", () => {
+test("<style-guide> and friends do not swallow the page", () => {
   assert.equal(words("a <style-guide>b</style-guide> <script-x>c</script-x> <template-y>d</template-y> e"), "a b c d e");
   assert.equal(words("a<style>x{}</style>b"), "a b");
 });
 
 // 16
-test("item 16: pathological input finishes quickly", async () => {
+test("pathological input finishes quickly", async () => {
   for (const unit of ["<a ", "<a<a", "<!", '<a "', "<a '", "<?"]) {
     const t0 = Date.now();
     htmlToText(unit.repeat(40000));
@@ -206,11 +206,11 @@ test("item 16: pathological input finishes quickly", async () => {
 });
 
 // 17
-test("item 17: case_sensitive must be a boolean", () => {
+test("case_sensitive must be a boolean", () => {
   assert.throws(() => parse(JSON.stringify({ facts: [{ name: "p", value: "1", find: "(1)", case_sensitive: "false" }] })), /"case_sensitive" must be true or false/);
 });
 
-test("item 17: an unreadable local file fails the run", { skip: process.getuid?.() === 0 }, async () => {
+test("an unreadable local file fails the run", { skip: process.getuid?.() === 0 }, async () => {
   const dir = makeSite({ "facts.json": JSON.stringify({ facts: [price] }), "a.md": "from $25", "b.md": "from $25" });
   chmodSync(join(dir, "b.md"), 0);
   const r = run(dir);
@@ -218,7 +218,7 @@ test("item 17: an unreadable local file fails the run", { skip: process.getuid?.
   assert.match(r.stdout, /b\.md could not be read: EACCES/);
 });
 
-test("item 17: overlapping find patterns report one statement once", async () => {
+test("overlapping find patterns report one statement once", async () => {
   const fact = { name: "p", value: "25", find: ["from \\$(\\d+)", "prints from \\$(\\d+)"] };
   const r = await found(fact, { "a.txt": "Prints from $20" });
   assert.equal(r.problems.length, 1);
@@ -226,7 +226,7 @@ test("item 17: overlapping find patterns report one statement once", async () =>
   assert.equal(never.problems.length, 1);
 });
 
-test("item 17: terminal escape sequences in a page never reach the report", async () => {
+test("terminal escape sequences in a page never reach the report", async () => {
   const { result, config } = await check({ facts: [price] }, { "a.txt": "x \x1b[31mfrom $20\x1b[0m \x1b]0;title\x07 and \x07 more" });
   const { formatReport } = await import("../src/check.mjs");
   const text = formatReport(result, config);
@@ -234,12 +234,12 @@ test("item 17: terminal escape sequences in a page never reach the report", asyn
   assert.match(text, /says "20"/);
 });
 
-test("item 17: the text normaliser treats curly quotes and accent forms as equal", () => {
+test("the text normaliser treats curly quotes and accent forms as equal", () => {
   assert.equal(NORMALISERS.text("Don\u2019t \u201cgo\u201d"), NORMALISERS.text("Don't \"go\""));
   assert.equal(NORMALISERS.text("cafe\u0301"), NORMALISERS.text("caf\u00e9"));
 });
 
-test("item 17: only urls plus --offline says there is nothing to check", () => {
+test("only urls plus --offline says there is nothing to check", () => {
   const dir = makeSite({ "facts.json": JSON.stringify({ urls: ["https://example.invalid/"], facts: [price] }) });
   const r = run(dir, "check", "--offline");
   assert.equal(r.status, 2);

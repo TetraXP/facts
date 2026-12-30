@@ -1,7 +1,7 @@
 {
   "name": "facts-check",
   "version": "0.1.0",
-  "description": "Write each true fact once. Find every page, doc and email that says something else.",
+  "description": "Check prices, contact details and other values across files and web pages.",
   "type": "module",
   "bin": { "facts": "bin/facts.mjs" },
   "files": ["bin", "src"],
