@@ -36,7 +36,7 @@ test("a stale page is reported with its address and line, through a redirect", a
   assert.deepEqual([result.problems[0].source, result.problems[0].line, result.problems[0].found], [`${base}/old`, 3, "20"]);
 });
 
-test("pages that fail are reported as unreadable, in plain words", async () => {
+test("HTTP errors and non-text responses are reported as unreadable", async () => {
   const { result } = await check({ urls: [`${base}/gone`, `${base}/image`], facts: [price] }, local);
   assert.equal(result.ok, false);
   assert.deepEqual(result.problems.map((p) => p.type), ["unreadable", "unreadable"]);

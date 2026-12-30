@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createServer } from "node:http";
@@ -17,7 +17,6 @@ const words = (html) => htmlToText(html).replace(/\s+/g, " ").trim();
 const tag = { name: "tag", value: "15", find: "start at \\$(\\d+)" };
 const found = async (fact, files, options) => (await check({ facts: [fact] }, files, options)).result;
 
-// 1
 test("runs when started through a symlink", () => {
   const dir = makeSite({ "facts.json": JSON.stringify({ facts: [price] }), "a.md": "from $20" });
   const link = join(dir, "facts-link.mjs");
@@ -27,7 +26,6 @@ test("runs when started through a symlink", () => {
   assert.match(r.stdout, /a\.md line 1 says "20"/);
 });
 
-// 2
 test("a space in a pattern matches wrapped, re-spaced and non-breaking text", async () => {
   const files = {
     "a.html": "<p>Our candles start\n     at <strong>$15</strong></p>",
@@ -47,7 +45,6 @@ test("author escapes and classes are not rewritten", async () => {
   assert.doesNotThrow(() => parse(JSON.stringify({ facts: [{ name: "x", value: "1", find: "a ?(\\d+) +b ( )" }] })));
 });
 
-// 3
 test("the shipped price pattern reads dollars and cents, thousands and suffixes", async () => {
   const fact = { name: "p", value: 18, find: "\\$(\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?[a-z]*)" };
   const r = await found(fact, { "a.txt": "$18 ok. $18.00 ok. $18.50 x. $18,000 x. $18k x. $1,800 x. $18, ok" });
@@ -55,7 +52,6 @@ test("the shipped price pattern reads dollars and cents, thousands and suffixes"
   assert.equal(r.summary.agree, 3);
 });
 
-// 4
 test("unknown, old and custom tags are inline; block tags still end a sentence", () => {
   assert.equal(words("start at <font color=red>$15</font>"), "start at $15");
   assert.equal(words("start at <price-tag>$15</price-tag> <big>x</big><label>y</label>"), "start at $15 xy");
@@ -63,7 +59,6 @@ test("unknown, old and custom tags are inline; block tags still end a sentence",
   assert.ok(htmlToText("a</p><p>b").includes("\u2029"));
 });
 
-// 5
 test("Markdown emphasis, code, escapes and inline HTML do not hide a statement", async () => {
   const r = await found(tag, { "a.md": "start at **$15**\n\nstart at <b>$15</b>\n\nstart at \\$15\n\nstart at `$15`\n\n*candles* start at $15\n\n* a bullet\n* start at __$15__\n" });
   assert.equal(r.summary.agree, 6);
@@ -74,7 +69,6 @@ test("Markdown emphasis, code, escapes and inline HTML do not hide a statement",
   assert.equal(wrong.problems[0].line, 3);
 });
 
-// 6
 test("number comparison is numeric and does not guess European formats", () => {
   const n = NORMALISERS.number;
   assert.notEqual(n("12,00"), n("1200"));
@@ -88,7 +82,6 @@ test("number comparison is numeric and does not guess European formats", () => {
   assert.notEqual(n("18k"), n("18"));
 });
 
-// 7
 test("the init example phone pattern finds +1 and 1- forms, and digits drops a leading 1", async () => {
   const phone = parse(EXAMPLE).facts[1];
   const hit = (text) => { phone.finds[0].re.lastIndex = 0; return phone.finds[0].re.exec(text)?.[1]; };
@@ -98,7 +91,6 @@ test("the init example phone pattern finds +1 and 1- forms, and digits drops a l
   assert.equal(NORMALISERS.digits("+1 415 555 0134"), NORMALISERS.digits("(415) 555-0134"));
 });
 
-// 11
 test("facts init then facts check works in a folder with no README.md", () => {
   const dir = makeSite({ "notes.txt": "Candles start at $25. Call (555) 010-0134." });
   assert.equal(run(dir, "init").status, 0);
@@ -107,7 +99,6 @@ test("facts init then facts check works in a folder with no README.md", () => {
   assert.doesNotMatch(EXAMPLE, /^\s*"must_appear_in"/m);
 });
 
-// 8
 test("Latin-1 named entities decode, with or without the semicolon", async () => {
   assert.equal(words("Caf&eacute; Glow &Eacute;t&eacute; &uuml;ber &frac12; &nbsp&amp&lt"), "Café Glow Été über ½ &<");
   assert.equal(words("&eacute;x &eacutex &bogus;"), "éx éx &bogus;");
@@ -117,7 +108,6 @@ test("Latin-1 named entities decode, with or without the semicolon", async () =>
   assert.equal(ok.summary.agree, 1);
 });
 
-// 9
 test("a Latin-1 file is read as Windows-1252 with a warning, not as All clear", async () => {
   const dir = makeSite({});
   writeFileSync(join(dir, "a.txt"), Buffer.from("Prints from \xa320 and up.", "latin1"));
@@ -145,7 +135,6 @@ test("a fetched page honours the charset in its Content-Type header", async () =
   } finally { server.closeAllConnections?.(); server.close(); }
 });
 
-// 10
 test("a JSON number value defaults to number normalising", async () => {
   assert.equal(parse(JSON.stringify({ facts: [{ name: "p", value: 18.5, find: "(\\d+)" }] })).facts[0].normalize, "number");
   const r = await found({ name: "p", value: 18.5, find: "\\$([\\d.]+)" }, { "a.txt": "$18.50" });
@@ -153,14 +142,12 @@ test("a JSON number value defaults to number normalising", async () => {
   assert.equal(parse(JSON.stringify({ facts: [{ name: "p", value: "18", find: "(\\d+)" }] })).facts[0].normalize, "text");
 });
 
-// 12
 test("a byte-order mark is ignored, and UTF-16 gets a plain message", () => {
   const text = JSON.stringify({ facts: [price] });
   assert.equal(parse("\ufeff" + text).facts.length, 1);
   assert.throws(() => parse(Buffer.from("\ufeff" + text, "utf16le").toString("utf8")), (e) => e instanceof FactsError && /Save the file as UTF-8/.test(e.message));
 });
 
-// 13
 test("a broken glob and an unwritable init path give one sentence, exit 2", () => {
   assert.throws(() => globToRegExp("**/*.{md,txt"), (e) => e instanceof FactsError && /no closing/.test(e.message));
   const dir = makeSite({ "facts.json": JSON.stringify({ files: ["**/*.{md,txt"], facts: [price] }), "a.md": "x" });
@@ -174,26 +161,23 @@ test("a broken glob and an unwritable init path give one sentence, exit 2", () =
   assert.equal(init.stderr.trim().split("\n").length, 1);
 });
 
-// 14
 test("ignore accepts a bare name, a trailing slash and a leading slash", async () => {
   const files = { "drafts/a.md": "from $1", "old/b.md": "from $2", "keep.md": "from $25", "x/drafts/c.md": "from $3", "notes.txt": "from $4" };
+  const unfiltered = await found(price, files);
+  assert.ok(unfiltered.problems.length > 0);
   for (const ignore of [["drafts", "/old/**", "notes.txt", "x/drafts/"], ["drafts/", "old/", "/notes.txt", "x/drafts"]]) {
-    const r = await found(price, files, undefined).catch((e) => e);
-    assert.ok(r.problems.length > 0);
     const { result } = await check({ ignore, facts: [price] }, files);
     assert.equal(result.summary.sources, 1);
     assert.equal(result.ok, true);
   }
 });
 
-// 15
-test("<style-guide> and friends do not swallow the page", () => {
+test("custom elements with script, style or template prefixes keep their text", () => {
   assert.equal(words("a <style-guide>b</style-guide> <script-x>c</script-x> <template-y>d</template-y> e"), "a b c d e");
   assert.equal(words("a<style>x{}</style>b"), "a b");
 });
 
-// 16
-test("pathological input finishes quickly", async () => {
+test("malformed tags and large mismatch reports stay within the time limit", async () => {
   for (const unit of ["<a ", "<a<a", "<!", '<a "', "<a '", "<?"]) {
     const t0 = Date.now();
     htmlToText(unit.repeat(40000));
@@ -205,7 +189,6 @@ test("pathological input finishes quickly", async () => {
   assert.ok(Date.now() - t0 < 1000, `40000 mismatches took ${Date.now() - t0} ms`);
 });
 
-// 17
 test("case_sensitive must be a boolean", () => {
   assert.throws(() => parse(JSON.stringify({ facts: [{ name: "p", value: "1", find: "(1)", case_sensitive: "false" }] })), /"case_sensitive" must be true or false/);
 });

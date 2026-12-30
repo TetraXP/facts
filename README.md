@@ -1,6 +1,6 @@
 # facts
 
-Check prices, shipping times, phone numbers and other repeated values across files and web pages. Each rule pairs a value with a regular expression that captures it. Reports include the source line and surrounding text.
+Check prices, shipping times and phone numbers across files and web pages. Define the expected values and regular expressions in `facts.json`. The CLI shows where the copy disagrees and flags retired wording.
 
 ## Run the shop example
 
@@ -12,7 +12,7 @@ cd facts
 node bin/facts.mjs check --config examples/shop/facts.json --offline
 ```
 
-The [shop fixture](examples/shop) exits with code 1. The FAQ lists an old price, the contact page has a different number and the welcome email still uses a retired product name.
+The [example shop](examples/shop) deliberately fails three checks (exit code 1). The FAQ lists `$15` instead of `$18`, the About page gives the wrong phone number and the welcome email still calls the candle Ember Glow.
 
 ```text
 starting-price  (facts.json says: "18")
@@ -24,7 +24,7 @@ starting-price  (facts.json says: "18")
 
 From the project root, run `npx --yes github:TetraXP/facts init` to create a sample `facts.json`. Edit the rules, then run `npx --yes github:TetraXP/facts check --offline`. Pin a reviewed commit in CI with `github:TetraXP/facts#<commit>`.
 
-For example, this rule checks shipping times in pages and email templates. The FAQ must include the shipping time.
+This rule checks shipping times in pages and email templates. It also requires `faq.html` to state the shipping time.
 
 ```json
 {
@@ -45,15 +45,15 @@ Paths are relative to the config file. Comments and trailing commas are allowed.
 ## Rules
 
 - Give each rule a unique `name`. Use `find` for a pattern or list of patterns. The first participating capture group supplies the value to compare. Use `(?:...)` for alternatives outside the value.
-- Matching ignores case unless `case_sensitive` is true. A space in a pattern matches runs of whitespace, including line breaks.
+- Patterns ignore case unless `case_sensitive` is true. A space matches runs of whitespace, including line breaks.
 - Use `never` for patterns that must be absent. Use `must_appear_in` for required file globs or configured URLs. A required file can be outside the `files` globs.
-- `normalize` accepts `text`, `number` or `digits`. Text normalizes curly quotes. Numbers accept thousands commas and trailing decimal zeros. Digits ignore punctuation and drop a leading 1 from an 11-digit number. JSON numbers default to `number`, strings to `text`.
+- `normalize` accepts `text`, `number` or `digits`. JSON numbers default to `number` (`$1,250.00` equals `1250`). Strings default to `text`, which ignores case, extra whitespace and differences between curly and straight quotes. For phone numbers, `digits` strips non-digits and drops a leading 1 from an 11-digit number.
 
-A rule only covers wording its patterns match. The shipping rule above misses “ships in three days”. A pattern with no matches can produce a warning. Use `--strict` to fail on warnings.
+The shipping pattern misses “ships in three days”. A rule with `find` and no required sources warns if all its patterns miss. A missing statement in a required file is an error.
 
 ## Sources
 
-By default, the CLI reads Markdown, HTML and plain text. Use `files` to select paths and `ignore` to exclude them. The walker skips symlinks, `.git`, `node_modules` and `facts.json`. Binary files and files over 5 MB produce warnings. Local text falls back from UTF-8 to Windows-1252.
+By default, the CLI reads Markdown, HTML and plain text. Use `files` to select paths and `ignore` to exclude them. The CLI skips symlinks, `.git`, `node_modules` and the active config file. Binary files and files over 5 MB produce warnings. Local text falls back from UTF-8 to Windows-1252.
 
 HTML checks skip attributes, scripts, styles and template blocks. Markdown checks strip common formatting but can still match code and link targets. Add templates explicitly, for example `"files": ["theme/**/*.liquid"]`. Template logic is stripped and output expressions stay literal. The CLI never renders the page.
 
@@ -73,7 +73,7 @@ Use the `facts` command after `npm link` in the checkout, or substitute `node bi
 | 1 | A problem was found, or `--strict` encountered a warning |
 | 2 | Invalid configuration, bad arguments or a runtime error |
 
-Use the exit code for CI. A warning alone can leave `ok` true under `--strict`.
+In CI, check the exit code. With warnings alone, `--strict` exits with code 1 even though the JSON reports `"ok": true`.
 
 Run `npm test` from the checkout. URL tests use a loopback HTTP server.
 

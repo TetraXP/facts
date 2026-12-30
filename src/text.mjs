@@ -1,14 +1,8 @@
-// Text helpers: normalising values, turning HTML into visible text, finding the sentence around a match.
-
 export const NORMALISERS = {
-  // Trim, collapse runs of spaces, ignore upper and lower case. Curly quotes count as straight ones,
-  // and accents are compared in one fixed form, so "café" typed two ways is the same word.
   text: (s) =>
     s.normalize("NFC").replace(/[‘’‚‛]/g, "'").replace(/[“”„‟]/g, '"')
       .trim().replace(/\s+/g, " ").toLowerCase(),
-  // A plain number: "$1,250.00" and "1250" are equal, so are ".5" and "0.5". A comma counts as a thousands
-  // separator only when exactly three digits follow it, so "12,00" is left alone and stays different from 1200.
-  // Anything that is not a plain number (such as "18k" or "1.200,00") is compared as written.
+  // Strip thousands separators only before three digits. Keep 12,00 distinct from 1200.
   number: (s) => {
     let t = s.trim().replace(/^[\s$€£¥+]+/, "").replace(/[,.]+$/, "");
     t = t.replace(/(?<=\d)[,_\s\u00a0\u202f](?=\d{3}(?!\d))/g, "");
@@ -19,8 +13,6 @@ export const NORMALISERS = {
     const out = whole + (frac ? "." + frac : "");
     return out === "0" ? out : m[1] + out;
   },
-  // Keep only the digits: "(415) 555-0134" and "415.555.0134" are the same number.
-  // An 11-digit number that starts with 1 (the US country code) equals its 10-digit form.
   digits: (s) => {
     const d = s.replace(/\D/g, "");
     return d.length === 11 && d[0] === "1" ? d.slice(1) : d;
@@ -41,7 +33,7 @@ const LATIN1 = ("nbsp iexcl cent pound curren yen brvbar sect uml copy ordf laqu
   "auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml eth ntilde ograve oacute ocirc otilde ouml divide oslash ugrave " +
   "uacute ucirc uuml yacute thorn yuml").split(" ");
 LATIN1.forEach((name, i) => { ENTITIES[name] = String.fromCharCode(160 + i); });
-ENTITIES.nbsp = " "; // a plain space, so patterns that say "a space" still match
+ENTITIES.nbsp = " ";
 // Browsers also decode these without the closing semicolon ("&nbsp", "&eacute").
 const LEGACY = [...LATIN1, "amp", "lt", "gt", "quot"].sort((a, b) => b.length - a.length);
 const ENTITY = new RegExp(`&(?:(#[xX][0-9a-fA-F]+|#\\d+);?|([a-zA-Z][a-zA-Z0-9]*);|(${LEGACY.join("|")}))`, "g");
@@ -60,14 +52,13 @@ function decodeEntities(text) {
   });
 }
 
-// Tags that end a sentence. Every other tag, including custom elements and old ones like <font>, is inline.
+// Treat unlisted tags as inline so markup can split a word or price.
 const BLOCK = new Set(["address", "article", "aside", "blockquote", "body", "br", "caption", "center", "dd", "details", "dialog", "div", "dl", "dt",
   "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "legend",
   "li", "main", "menu", "nav", "noscript", "ol", "optgroup", "option", "p", "pre", "section", "select", "summary", "table", "tbody", "td", "textarea",
   "tfoot", "th", "thead", "title", "tr", "ul"]);
 // The caps keep a page full of unfinished "<a " from costing quadratic time.
 const ATTRS = `(?:"[^"]{0,2000}"|'[^']{0,2000}'|[^'">]){0,2000}`;
-// Order matters: comments, then script/style/template blocks, then other markup, then ordinary tags.
 const MARKUP = new RegExp(
   `<!--[\\s\\S]*?(?:-->|$)` +
     `|<(script|style|template)(?=[\\s/>])${ATTRS}>[\\s\\S]*?(?:<\\/\\1\\s*>|$)` +
@@ -76,21 +67,19 @@ const MARKUP = new RegExp(
   "gi"
 );
 
-// Reduce HTML to the text a visitor reads. Removed parts keep their newlines,
-// so a line number in the result is the line number in the original file.
+// Preserve source line numbers when stripping markup.
 export function htmlToText(html) {
   const stripped = html.replace(MARKUP, (whole, block, tag) => {
     const newlines = whole.replace(/[^\n]/g, "");
     if (!block && tag && !BLOCK.has(tag.toLowerCase())) return newlines;
-    // A block tag ends the sentence: U+2029 is a paragraph break that /\s/ still counts as space.
+    // U+2029 separates sentences but still matches \s in a pattern.
     return "\u2029" + newlines;
   });
   return decodeEntities(stripped);
 }
 
-// Template files (Liquid, Jinja, Twig, Nunjucks) shown as a visitor reads them: comments and logic tags
-// are dropped, then the HTML around them is reduced. Removed parts keep their newlines.
 const blank = (m) => m.replace(/[^\n]/g, "");
+// Keep output expressions literal. Conditions and loops are never evaluated.
 export function templateToText(src) {
   const t = src
     .replace(/\{%-?\s*comment\s*-?%\}[\s\S]*?(?:\{%-?\s*endcomment\s*-?%\}|$)/g, blank)
@@ -100,8 +89,7 @@ export function templateToText(src) {
   return htmlToText(t);
 }
 
-// Markdown shown as a reader sees it: inline HTML, emphasis marks, backticks and backslash escapes are gone.
-// Only characters other than newlines are removed, so line numbers stay right.
+// Leave link targets and code searchable.
 export function markdownToText(md) {
   const t = htmlToText(md.replace(/<((?:https?:\/\/|mailto:)[^>\s]+|[^\s<>@]+@[^\s<>]+)>/gi, "$1"))
     .replace(/\\([!-\/:-@\[-`{-~])/g, "$1")
@@ -130,7 +118,6 @@ const MARK = String.raw`\n(?=[ \t]*(?:#{1,6}\s|[-*+>]\s|\d+[.)]\s|\|))`;
 const BREAK_LEFT = new RegExp(String.raw`[.!?]["')\]]*\s|\n\s*\n|\u2029|${MARK}|^[ \t]*#{1,6}[^\n]*\n`, "gm");
 const BREAK_RIGHT = new RegExp(String.raw`[.!?]["')\]]*(?=\s|$)|\n\s*\n|\u2029|${MARK}`, "m");
 
-// The sentence (or at most about 160 characters each side) around a match, on one line.
 export function sentenceAround(text, start, end, reach = 160) {
   const from = Math.max(0, start - reach);
   const left = text.slice(from, start);
@@ -145,7 +132,7 @@ export function sentenceAround(text, start, end, reach = 160) {
   return (clippedLeft ? "…" : "") + sentence + (clippedRight ? "…" : "");
 }
 
-// Returns a function from a character index to its line number. The newline positions are found once.
+// Index newlines lazily so files without mismatches need no extra scan.
 export function lineFinder(text) {
   let newlines = null;
   return (index) => {

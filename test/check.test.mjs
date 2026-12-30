@@ -22,7 +22,7 @@ test("a stale price is reported with the right file and line", async () => {
   assert.equal(p.sentence, "Prints from $20 and up.");
 });
 
-test("the report says it in plain words", async () => {
+test("the report includes the source line, both values and a problem count", async () => {
   const { result, config } = await check({ facts: [price] }, { "faq.md": "Prints from $20.\n" });
   const text = formatReport(result, config);
   assert.match(text, /faq\.md line 1 says "20", but facts\.json says "25"\./);
@@ -54,7 +54,7 @@ test("text normalising ignores case and extra spaces", async () => {
 
 test("a never pattern is caught wherever it appears", async () => {
   const fact = { name: "old-name", never: ["ember glow"] };
-  const { result } = await check({ facts: [fact] }, { "mail/a.txt": "Hello\nTry EMBER  glow\n".replace("  ", " "), "b.txt": "fine" });
+  const { result } = await check({ facts: [fact] }, { "mail/a.txt": "Hello\nTry EMBER glow\n", "b.txt": "fine" });
   assert.equal(result.problems.length, 1);
   assert.deepEqual([result.problems[0].type, result.problems[0].source, result.problems[0].line, result.problems[0].found], ["forbidden", "mail/a.txt", 2, "EMBER glow"]);
 });

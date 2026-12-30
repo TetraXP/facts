@@ -65,7 +65,7 @@ async function main(argv) {
   return result.ok && !(opts.strict && result.warnings.length) ? 0 : 1;
 }
 
-// Run only when started directly. Both paths are resolved first, so a symlink to this file still runs.
+// npm links the command through a symlink, so compare resolved paths.
 const real = (p) => { try { return realpathSync(p); } catch { return resolve(p); } };
 if (process.argv[1] && real(process.argv[1]) === real(fileURLToPath(import.meta.url))) {
   main(process.argv.slice(2)).then(

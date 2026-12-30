@@ -8,8 +8,7 @@ const TOP_KEYS = ["files", "ignore", "urls", "facts"];
 const FACT_KEYS = ["name", "value", "normalize", "find", "never", "must_appear_in", "case_sensitive"];
 const DEFAULT_FILES = ["**/*.md", "**/*.markdown", "**/*.html", "**/*.htm", "**/*.txt"];
 
-// Remove // and /* */ comments and trailing commas, but never touch text inside strings.
-// Comments become spaces and newlines stay, so line numbers in error messages stay right.
+// Blank comments and trailing commas in place to preserve JSON error locations.
 export function stripComments(text) {
   let out = "";
   let inString = false;
@@ -33,7 +32,6 @@ export function stripComments(text) {
       i--;
     } else out += c;
   }
-  // Second pass: a comma right before ] or } is allowed.
   let result = "";
   inString = false;
   for (let i = 0; i < out.length; i++) {
@@ -63,8 +61,7 @@ function list(value, where, what) {
   return items;
 }
 
-// A literal space in a pattern means "any run of whitespace", so wrapped or re-spaced text still matches.
-// Escapes (\s, \ ) and character classes are left exactly as the author wrote them.
+// Match wrapped lines without rewriting escapes or character classes.
 export function spacesToWhitespace(source) {
   let out = "";
   for (let i = 0; i < source.length; i++) {
@@ -90,7 +87,7 @@ function compile(source, fact, setting) {
   let re;
   const spaced = spacesToWhitespace(source);
   try {
-    // "d" gives the position of each capture group, so two patterns that find the same statement count once.
+    // The d flag exposes capture offsets for deduplication.
     re = new RegExp(spaced, fact.case_sensitive ? "gd" : "gid");
   } catch (err) {
     throw new FactsError(
@@ -216,16 +213,16 @@ export const EXAMPLE = `// Run facts check from this directory. Paths are relati
     {
       "name": "starting-price",
       "value": "25",
-      // "number" ignores thousands commas and trailing zeros, so $1,250.00 equals 1250.
+      // $1,250.00 and 1250 compare equal.
       "normalize": "number",
-      // One capture group (the parentheses) holds the part that must equal the value.
+      // Capture the price without the dollar sign.
       "find": "(?:start|starting|from) (?:at )?\\\\$(\\\\d(?:[\\\\d,]*\\\\d)?(?:\\\\.\\\\d+)?[a-z]*)",
       "never": ["old product name"]
     },
     {
       "name": "support-phone",
       "value": "555 010 0134",
-      // "digits" ignores spaces, dashes and brackets, so any way of writing the number counts.
+      // Compare digits only, ignoring an optional US country code.
       "normalize": "digits",
       "find": "(?:call|phone)[^\\\\d\\\\n]{0,25}(?:\\\\+?1[\\\\s.-]+)?(\\\\(?\\\\d{3}\\\\)?[\\\\s.-]*\\\\d{3}[\\\\s.-]*\\\\d{4})"
     }

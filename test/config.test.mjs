@@ -35,7 +35,7 @@ test("typos in setting names are errors, not silent", () => {
   assert.throws(() => parse('{"fact": []}'), /unknown setting "fact"/);
 });
 
-test("other config mistakes say what to do", () => {
+test("invalid JSON and rule settings identify the line or offending field", () => {
   assert.throws(() => parse("{ nope"), /facts\.json is not valid JSON near line 1/);
   assert.throws(() => parse('{\n\n"facts": 1 "x": 2}'), /near line 3/);
   assert.throws(() => parse('{"facts": []}'), /no facts/);

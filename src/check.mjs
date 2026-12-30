@@ -1,4 +1,3 @@
-// The comparison itself: read every source, run every pattern, list what disagrees.
 import { FactsError } from "./config.mjs";
 import { NORMALISERS, sentenceAround, lineFinder, stripControls } from "./text.mjs";
 import { walk, expand, ignoreGlobs, readLocal, fetchPages } from "./sources.mjs";
@@ -65,14 +64,13 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
   }
 
   let agree = 0;
-  const statementsByFact = new Map();
   for (const fact of config.facts) {
     const want = NORMALISERS[fact.normalize](fact.value);
     let seen = 0;
     const statedIn = new Set();
     for (const src of sources) {
       const lineOf = lineFinder(src.text);
-      const counted = new Set(); // where each statement starts, so two patterns never report one statement twice
+      const counted = new Set(); // Deduplicate overlapping patterns by capture offset.
       for (const { re } of fact.finds) {
         for (const m of matchesOf(re, src.text)) {
           const group = m.slice(1).findIndex((g) => g !== undefined);
@@ -102,9 +100,8 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
         }
       }
     }
-    statementsByFact.set(fact.name, seen);
     for (const id of required.get(fact.name)) {
-      if (id.startsWith("http") && !sources.some((s) => s.id === id)) continue; // already reported as unreadable
+      if (id.startsWith("http") && !sources.some((s) => s.id === id)) continue; // Offline or unreadable.
       if (!statedIn.has(id)) {
         problems.push({ type: "missing", fact: fact.name, source: id, line: null, found: null, expected: fact.value, sentence: null });
       }

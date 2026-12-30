@@ -20,17 +20,17 @@ hero(out("hero.svg"), "facts", "Shop copy check", "Expected $18,", "found $15.",
          (5, 0, 6.2, [("3 problems found.", "red"), (" 6 statements agree.", "mid")]),
      ],
      foot="XPRMTS Studio  ·  Node.js  ·  shop fixture", loop=13,
-     alt="The FAQ lists $15 instead of $18. The contact page also has an old phone number. The shop fixture reports three problems.")
+     alt="The FAQ lists $15 instead of $18. The About page also has an old phone number. The shop fixture reports three problems.")
 
 steps(out("how.svg"), [
     ("Write", "Set the price.", ("type", '"value": "18"')),
     ("Read", "Read the shop files.", ("page",)),
     ("List", "Report differences.", ("lines", ["faq.html ✕", "about.html ✕", "welcome.txt ✕"])),
-], alt="The example checks the FAQ, contact page and welcome email against facts.json.")
+], alt="The example checks the FAQ, About page and welcome email against facts.json.")
 
 rows(out("idea.svg"), "One fact file", "Three mismatches", [
     ("Stale price in the FAQ", "$15, should be $18", "cross"),
-    ("Old phone number on the about page", "415.555.0100", "cross"),
+    ("Old phone number on the About page", "415.555.0100", "cross"),
     ("Old product name in an email", "Ember Glow", "cross"),
     ("Six other statements", "agree", "tick"),
 ], alt="The FAQ price, contact number and product name are stale. Six statements match.")

@@ -34,7 +34,7 @@ test("--json prints machine output with the same exit code", () => {
   assert.equal(out.summary.different, 1);
 });
 
-test("exit 2 and one plain sentence on stderr when the tool cannot run", () => {
+test("invalid configurations and arguments exit with code 2", () => {
   const dir = makeSite({ "facts.json": JSON.stringify({ facts: [{ name: "bad", value: "1", find: "(" }] }), "a.md": "x" });
   const r = run(dir);
   assert.equal(r.status, 2);
