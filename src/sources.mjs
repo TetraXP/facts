@@ -56,8 +56,10 @@ export function decodeBytes(buf, charset) {
 const FALLBACK = (id) => `${id} is not valid UTF-8, so it was read as Windows-1252 (Latin-1) text.`;
 
 function reduce(text, kind) {
-  const reduced = kind === "template" ? templateToText(text) : kind === "html" ? htmlToText(text) : kind === "md" ? markdownToText(text) : text;
-  return stripControls(reduced);
+  if (kind === "template") text = templateToText(text);
+  else if (kind === "md") text = markdownToText(text);
+  else if (kind === "html" || looksLikeHtml(text)) text = htmlToText(text);
+  return stripControls(text);
 }
 
 // Only a failed directory read needs this check. A recursive glob can cross any number of levels.
@@ -112,7 +114,8 @@ export function readLocal(baseDir, rel) {
     if (buf.subarray(0, 8000).includes(0)) return { id: rel, skipped: "it is not a text file" };
     const { text, fallback } = decodeBytes(buf);
     const kind = /\.(liquid|njk|twig|jinja2?|j2)$/i.test(rel) ? "template"
-      : /\.html?$|\.xhtml$/i.test(rel) || looksLikeHtml(text) ? "html" : /\.(md|markdown)$/i.test(rel) ? "md" : "text";
+      : /\.(md|markdown)$/i.test(rel) ? "md"
+      : /\.html?$|\.xhtml$/i.test(rel) ? "html" : "text";
     return { id: rel, text: reduce(text, kind), ...(fallback ? { warning: FALLBACK(rel) } : {}) };
   } catch (err) {
     return { id: rel, error: err.code || err.message };
@@ -153,7 +156,8 @@ async function fetchOne(url, { fetchImpl, timeoutMs }) {
     }
     const charset = /charset\s*=\s*["']?([\w.:-]+)/.exec(type)?.[1];
     const { text: body, fallback } = decodeBytes(Buffer.concat(chunks), charset);
-    return { id: url, text: reduce(body, /html|xml/.test(mediaType) || looksLikeHtml(body) ? "html" : "text"), ...(fallback ? { warning: FALLBACK(url) } : {}) };
+    const kind = mediaType === "text/markdown" ? "md" : /html|xml/.test(mediaType) ? "html" : "text";
+    return { id: url, text: reduce(body, kind), ...(fallback ? { warning: FALLBACK(url) } : {}) };
   } catch (err) {
     const timedOut = err?.name === "TimeoutError" || err?.name === "AbortError";
     return { id: url, error: timedOut ? `no answer within ${timeoutMs / 1000} seconds` : `${err?.cause?.code || err?.message || "request failed"}` };

@@ -157,3 +157,13 @@ test("wrapped prices point to the line with the value", async () => {
 test("when all matches are skipped, the error explains why", async () => {
   await assert.rejects(check({ facts: [price] }, { "binary.txt": "from $25\0" }), /binary\.txt was skipped because it is not a text file/);
 });
+
+test("an HTML example does not hide later Markdown prices", async () => {
+  const guide = ["# Guide", "```html", "<!doctype html>", "<html><body>Example</body></html>", "```", "", "Prints from **$20**."].join("\n");
+  const { result } = await check({ facts: [price] }, {
+    "guide.md": guide, "readme.markdown": guide, "current.txt": "from $25",
+  });
+  assert.deepEqual(result.problems.map(p => [p.source, p.line, p.found]), [
+    ["guide.md", 7, "20"], ["readme.markdown", 7, "20"],
+  ]);
+});

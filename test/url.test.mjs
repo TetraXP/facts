@@ -151,3 +151,11 @@ test("oversized pages release the reader even when cancellation fails or stalls"
     assert.equal(body.locked, false);
   }
 });
+
+test("text/markdown pages use the same formatting rules as Markdown files", async () => {
+  const fetchImpl = async () => new Response("Prints from **$20**.", {
+    headers: { "Content-Type": "text/markdown; charset=utf-8" },
+  });
+  const { result } = await check({ urls: ["https://example.com/guide"], facts: [price] }, local, { fetchImpl });
+  assert.deepEqual(result.problems.map(p => p.found), ["20"]);
+});
