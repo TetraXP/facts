@@ -20,7 +20,7 @@ export const NORMALISERS = {
 };
 
 const ENTITIES = {
-  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", ndash: "–", mdash: "—",
+  amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", ndash: "–", mdash: "\u2014",
   hellip: "…", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", copy: "©",
   reg: "®", trade: "™", euro: "€", pound: "£", yen: "¥", cent: "¢",
   times: "×", middot: "·", bull: "•", dollar: "$", percnt: "%", plus: "+", comma: ",",
