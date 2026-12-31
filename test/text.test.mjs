@@ -12,8 +12,14 @@ test("a script containing a less-than sign does not end early", () => {
   assert.equal(words("<script>if (a < b && c > d) { x = '</div>' }</script>seen"), "seen");
 });
 
-test("attribute values are ignored, even when they hold > or the pattern", () => {
+test("angle brackets and price patterns inside quoted attributes stay hidden", () => {
   assert.equal(words('<a href="x" title="from $99 > less" data-x=\'a>b\'>from $25</a>'), "from $25");
+  assert.equal(words(`<a title="a < b > c" data-x='<p>from $99</p>'>from $25</a>`), "from $25");
+});
+
+test("an unfinished tag cannot consume the next element", () => {
+  const text = htmlToText("before <script broken\n<p>from $20</p>");
+  assert.equal(text.split("\n")[1].trim(), "from $20");
 });
 
 test("comments are ignored, including multi-line and unterminated ones", () => {

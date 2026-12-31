@@ -57,13 +57,13 @@ const BLOCK = new Set(["address", "article", "aside", "blockquote", "body", "br"
   "fieldset", "figcaption", "figure", "footer", "form", "h1", "h2", "h3", "h4", "h5", "h6", "head", "header", "hgroup", "hr", "html", "iframe", "legend",
   "li", "main", "menu", "nav", "noscript", "ol", "optgroup", "option", "p", "pre", "section", "select", "summary", "table", "tbody", "td", "textarea",
   "tfoot", "th", "thead", "title", "tr", "ul"]);
-// The caps keep a page full of unfinished "<a " from costing quadratic time.
-const ATTRS = `(?:"[^"]{0,2000}"|'[^']{0,2000}'|[^'">]){0,2000}`;
+// Stop at the next tag opener unless it is inside a quoted value.
+const ATTRS = `(?:"[^"]{0,2000}"|'[^']{0,2000}'|[^'"<>]){0,2000}`;
 const MARKUP = new RegExp(
   `<!--[\\s\\S]*?(?:-->|$)` +
     `|<(script|style|template)(?=[\\s/>])${ATTRS}>[\\s\\S]*?(?:<\\/\\1\\s*>|$)` +
-    `|<[!?][^>]{0,2000}>` +
-    `|<\\/?([a-zA-Z][^\\s>\\/]{0,100})(?![^\\s>\\/])${ATTRS}>`,
+    `|<[!?][^<>]{0,2000}>` +
+    `|<\\/?([a-zA-Z][^\\s<>\\/]{0,100})(?![^\\s<>\\/])${ATTRS}>`,
   "gi"
 );
 
