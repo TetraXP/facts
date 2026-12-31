@@ -47,6 +47,7 @@ async function main(argv) {
     return 0;
   }
   if (opts.command === "init") {
+    if (opts.rest.length > 1) throw new FactsError("facts init accepts one output path.");
     const target = resolve(opts.rest[0] || "facts.json");
     if (existsSync(target)) throw new FactsError(`${opts.rest[0] || "facts.json"} already exists. Pass a different path to facts init.`);
     try {
@@ -59,6 +60,7 @@ async function main(argv) {
     return 0;
   }
   if (opts.command !== "check") throw new FactsError(`Unknown command "${opts.command}". Use "facts check" or "facts init".`);
+  if (opts.rest.length) throw new FactsError("Use --config to select a facts file.");
   const config = loadConfig(opts.config);
   const result = await runCheck(config, { offline: opts.offline });
   console.log(opts.json ? JSON.stringify(result, null, 2) : formatReport(result, config));

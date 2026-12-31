@@ -75,3 +75,13 @@ test("--help and --version work", () => {
   assert.match(run(process.cwd(), "--help").stdout, /Usage:/);
   assert.match(run(process.cwd(), "--version").stdout, /^\d+\.\d+\.\d+/);
 });
+
+test("an unexpected path never falls back to the default config", () => {
+  const dir = makeSite({ "facts.json": cfg, "a.md": "from $25" });
+  const result = run(dir, "check", "another.json", "--offline");
+  assert.equal(result.status, 2);
+  assert.match(result.stderr, /--config/);
+  assert.equal(result.stdout, "");
+  assert.equal(run(dir, "init", "a.json", "b.json").status, 2);
+  assert.equal(existsSync(join(dir, "a.json")), false);
+});

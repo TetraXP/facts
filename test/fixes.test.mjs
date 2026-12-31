@@ -229,3 +229,25 @@ test("only urls plus --offline says there is nothing to check", () => {
   assert.match(r.stderr, /nothing to check offline/);
   assert.equal(r.stderr.trim().split("\n").length, 1);
 });
+
+test("an unreadable directory blocks checks only when it could contain selected files", { skip: process.getuid?.() === 0 || process.platform === "win32" }, () => {
+  const dir = makeSite({
+    "check.json": JSON.stringify({ files: ["*.md", "emails/*.txt"], facts: [price] }),
+    "ignored.json": JSON.stringify({ ignore: ["emails/"], facts: [price] }),
+    "unrelated.json": JSON.stringify({ files: ["*.md", "posts/**/*.txt"], facts: [price] }),
+    "index.md": "from $25",
+    "emails/stale.txt": "from $20",
+  });
+  const emails = join(dir, "emails");
+  chmodSync(emails, 0);
+  try {
+    const blocked = run(dir, "check", "--config", "check.json");
+    assert.equal(blocked.status, 2);
+    assert.match(blocked.stderr, /emails.*EACCES/);
+    for (const config of ["ignored.json", "unrelated.json"]) {
+      assert.equal(run(dir, "check", "--config", config).status, 0);
+    }
+  } finally {
+    chmodSync(emails, 0o700);
+  }
+});

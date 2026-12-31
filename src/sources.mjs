@@ -60,16 +60,38 @@ function reduce(text, kind) {
   return stripControls(reduced);
 }
 
-export function walk(baseDir) {
+// Only a failed directory read needs this check. A recursive glob can cross any number of levels.
+function couldMatchBelow(pattern, directory) {
+  const parts = pattern.replace(/\\/g, "/").replace(/^\.\//, "").split("/");
+  const segments = directory.split("/");
+  for (const [i, segment] of segments.entries()) {
+    const part = parts[i];
+    if (!part) return false;
+    if (part.includes("**") || part.includes("{") && !part.includes("}")) return true;
+    if (!globToRegExp(part).test(segment)) return false;
+  }
+  return parts.length > segments.length;
+}
+
+export function walk(baseDir, { include = ["**"], ignore = [] } = {}) {
   const found = [];
+  const ignored = ignoreGlobs(ignore).map(globToRegExp);
   const visit = (dir) => {
     let entries;
-    try { entries = readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch (err) {
+      const name = relative(baseDir, dir).split(sep).join("/");
+      if (name && !include.some(pattern => couldMatchBelow(pattern, name))) return;
+      throw new FactsError(`Cannot read directory ${name || "."} (${err.code || err.message}).`);
+    }
     for (const e of entries) {
       if (e.name === ".git" || e.name === "node_modules") continue;
       const full = join(dir, e.name);
+      const name = relative(baseDir, full).split(sep).join("/");
+      if (ignored.some(re => re.test(name) || (e.isDirectory() && re.test(name + "/")))) continue;
       if (e.isDirectory()) visit(full);
-      else if (e.isFile()) found.push(relative(baseDir, full).split(sep).join("/"));
+      else if (e.isFile()) found.push(name);
     }
   };
   visit(baseDir);

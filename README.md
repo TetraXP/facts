@@ -44,7 +44,7 @@ Paths are relative to the config file. Comments and trailing commas are allowed.
 
 ## Rules
 
-- Give each rule a unique `name`. Use `find` for a pattern or list of patterns. The first participating capture group supplies the value to compare. Use `(?:...)` for alternatives outside the value.
+- Give each rule a unique `name`. Use `find` for a pattern or list of patterns. The first participating capture group supplies the value to compare. If several patterns capture a value at the same position, the longest capture wins. Use `(?:...)` for alternatives outside the value.
 - Patterns ignore case unless `case_sensitive` is true. A space matches runs of whitespace, including line breaks.
 - Use `never` for patterns that must be absent. Use `must_appear_in` for required file globs or configured URLs. A required file can be outside the `files` globs.
 - `normalize` accepts `text`, `number` or `digits`. JSON numbers default to `number` (`$1,250.00` equals `1250`). Strings default to `text`, which ignores case, extra whitespace and differences between curly and straight quotes. For phone numbers, `digits` strips non-digits and drops a leading 1 from an 11-digit number.

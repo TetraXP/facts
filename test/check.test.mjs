@@ -136,3 +136,20 @@ test("overlapping required globs report a missing statement once per file", asyn
   const { result } = await check({ facts: [fact] }, { "index.md": "No prices yet." });
   assert.deepEqual(result.problems.map((p) => p.source), ["index.md"]);
 });
+
+test("a short capture cannot hide a longer price at the same position", async () => {
+  const short = "\\$(\\d{2})";
+  const full = "from \\$(\\d+)";
+  for (const find of [[short, full], [full, short]]) {
+    const fact = { ...price, value: "18", find };
+    const { result } = await check({ facts: [fact] }, { "a.md": "From $180. From $18." });
+    assert.equal(result.ok, false);
+    assert.equal(result.summary.agree, 1);
+    assert.deepEqual(result.problems.map(p => p.found), ["180"]);
+  }
+});
+
+test("wrapped prices point to the line with the value", async () => {
+  const { result } = await check({ facts: [price] }, { "a.md": "from\n$20" });
+  assert.equal(result.problems[0].line, 2);
+});

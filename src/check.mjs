@@ -1,6 +1,6 @@
 import { FactsError } from "./config.mjs";
 import { NORMALISERS, sentenceAround, lineFinder, stripControls } from "./text.mjs";
-import { walk, expand, ignoreGlobs, readLocal, fetchPages } from "./sources.mjs";
+import { walk, expand, readLocal, fetchPages } from "./sources.mjs";
 
 function* matchesOf(re, text) {
   re.lastIndex = 0;
@@ -11,10 +11,30 @@ function* matchesOf(re, text) {
   }
 }
 
+function captures(patterns, text) {
+  const byOffset = new Map();
+  for (const { re } of patterns) {
+    for (const match of matchesOf(re, text)) {
+      const group = match.indices.findIndex((range, i) => i > 0 && range !== undefined);
+      if (group === -1) continue;
+      const [offset] = match.indices[group];
+      const value = match[group];
+      // A prefix match must not hide a longer value at the same offset.
+      const previous = byOffset.get(offset);
+      if (!previous || value.length > previous.value.length) {
+        byOffset.set(offset, { value, start: match.index, end: match.index + match[0].length });
+      }
+    }
+  }
+  return byOffset;
+}
+
 export async function runCheck(config, { offline = false, fetchImpl, timeoutMs } = {}) {
-  const all = walk(config.baseDir);
-  const skipIgnored = new Set(expand(ignoreGlobs(config.ignore), all));
-  const candidates = all.filter((f) => f !== config.label && !skipIgnored.has(f));
+  const requiredFiles = config.facts.flatMap(f => f.mustAppearIn).filter(id => !/^https?:\/\//i.test(id));
+  const candidates = walk(config.baseDir, {
+    include: [...config.files, ...requiredFiles],
+    ignore: config.ignore,
+  }).filter(file => file !== config.label);
   const wanted = new Set(expand(config.files, candidates));
 
   // must_appear_in files are read even when "files" does not list them.
@@ -74,22 +94,14 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
     const statedIn = new Set();
     for (const src of sources) {
       const lineOf = lineFinder(src.text);
-      const counted = new Set(); // Deduplicate overlapping patterns by capture offset.
-      for (const { re } of fact.finds) {
-        for (const m of matchesOf(re, src.text)) {
-          const group = m.slice(1).findIndex((g) => g !== undefined);
-          if (group === -1) continue;
-          const captured = m[group + 1];
-          const at = m.indices[group + 1][0];
-          if (counted.has(at)) continue;
-          counted.add(at);
-          statedIn.add(src.id);
-          if (NORMALISERS[fact.normalize](captured) === want) { agree++; continue; }
-          problems.push({
-            type: "different", fact: fact.name, source: src.id, line: lineOf(m.index),
-            found: captured.trim(), expected: fact.value, sentence: sentenceAround(src.text, m.index, m.index + m[0].length),
-          });
-        }
+      const values = captures(fact.finds, src.text);
+      if (values.size) statedIn.add(src.id);
+      for (const [offset, { value, start, end }] of values) {
+        if (NORMALISERS[fact.normalize](value) === want) { agree++; continue; }
+        problems.push({
+          type: "different", fact: fact.name, source: src.id, line: lineOf(offset),
+          found: value.trim(), expected: fact.value, sentence: sentenceAround(src.text, start, end),
+        });
       }
       const forbidden = new Set();
       for (const { re } of fact.nevers) {

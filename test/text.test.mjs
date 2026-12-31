@@ -35,8 +35,10 @@ test("inline tags do not split a word; block tags do", () => {
 
 test("newlines inside removed markup are kept, so line numbers match the file", () => {
   const out = htmlToText("<div\n class='a'>one</div>\n<!--\n\n-->\ntwo");
-  assert.equal(out.indexOf("one"), out.split("\n")[1] === undefined ? -1 : out.indexOf("one"));
-  assert.equal(out.split("\n").length, "<div\n class='a'>one</div>\n<!--\n\n-->\ntwo".split("\n").length);
+  const lines = out.split("\n");
+  assert.equal(lines[1].trim(), "one");
+  assert.equal(lines[5].trim(), "two");
+  assert.equal(lines.length, 6);
 });
 
 test("a lone less-than sign in text stays text", () => {
