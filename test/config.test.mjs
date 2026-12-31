@@ -42,8 +42,9 @@ test("invalid JSON and rule settings identify the line or offending field", () =
   assert.throws(() => parse('{"facts":[{"value":"1","find":"(1)"}]}'), /no "name"/);
   assert.throws(() => parse('{"facts":[{"name":"a","find":"(1)"}]}'), /Fact "a" has a find pattern but no "value"/);
   assert.throws(() => parse('{"facts":[{"name":"a"}]}'), /needs a "find" pattern/);
+  assert.throws(() => parse(fact({ normalize: ["number"] })), /"normalize" must be one of/);
   assert.throws(() => parse(fact({ normalize: "fancy" })), /"normalize" must be one of/);
-  assert.throws(() => parse(fact({ must_appear_in: 5 })), /"must_appear_in" must be a text/);
+  assert.throws(() => parse(fact({ must_appear_in: 5 })), /"must_appear_in" must be a nonempty string/);
   assert.throws(() => parse('{"urls":["ftp://x"],"facts":[{"name":"a","value":"1","find":"(1)"}]}'), /must start with http/);
   assert.throws(() => parse(JSON.stringify({ facts: [{ name: "a", value: "1", find: "(1)" }, { name: "a", value: "1", find: "(1)" }] })), /Two facts are named "a"/);
 });

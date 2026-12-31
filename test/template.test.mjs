@@ -1,5 +1,3 @@
-// Template files (Liquid, Jinja, Twig, Nunjucks). Added after the first run on a real Shopify theme,
-// where a note to developers inside {% comment %} was reported as if a customer could read it.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";

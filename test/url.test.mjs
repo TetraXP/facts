@@ -87,3 +87,29 @@ test("must_appear_in can name a listed url", async () => {
   const { result } = await check({ urls: [`${base}/stale`], facts: [{ ...price, must_appear_in: [`${base}/stale`] }] }, local);
   assert.deepEqual(result.problems.map((p) => p.type), ["different"]);
 });
+
+test("offline mode skips required URLs regardless of scheme case", async () => {
+  const url = "HTTPS://example.com/prices";
+  const fact = { ...price, must_appear_in: [url] };
+  const { result } = await check({ urls: [url], facts: [fact] }, local, { offline: true });
+  assert.deepEqual(result.problems, []);
+});
+
+test("a 204 response is an empty page, so a required statement is missing", async () => {
+  const url = "https://example.com/prices";
+  const fact = { ...price, must_appear_in: [url] };
+  const fetchImpl = async () => new Response(null, { status: 204 });
+  const { result } = await check({ urls: [url], facts: [fact] }, local, { fetchImpl });
+  assert.deepEqual(result.problems.map((p) => p.type), ["missing"]);
+});
+
+test("rejected HTTP responses release the body without consuming it", async () => {
+  for (const [status, type] of [[404, "text/plain"], [200, "image/png"]]) {
+    let cancelled = false;
+    const body = new ReadableStream({ cancel() { cancelled = true; } });
+    const fetchImpl = async () => new Response(body, { status, headers: { "content-type": type } });
+    const { result } = await check({ urls: ["https://example.com/"], facts: [price] }, local, { fetchImpl });
+    assert.equal(result.summary.unreadable, 1);
+    assert.equal(cancelled, true);
+  }
+});

@@ -7,7 +7,7 @@ const MAX_BYTES = 5_000_000;
 export const USER_AGENT = "facts-check/1.0 (consistency checker; reads only pages its owner listed)";
 
 export function globToRegExp(glob) {
-  let g = glob.replace(/\\/g, "/").replace(/^\.\//, "");
+  const g = glob.replace(/\\/g, "/").replace(/^\.\//, "");
   let out = "";
   let depth = 0;
   for (let i = 0; i < g.length; i++) {
@@ -103,9 +103,14 @@ async function fetchOne(url, { fetchImpl, timeoutMs }) {
       redirect: "follow",
       signal: AbortSignal.timeout(timeoutMs),
     });
-    if (!res.ok) return { id: url, error: `the server answered ${res.status}` };
     const type = (res.headers.get("content-type") || "").toLowerCase();
-    if (type && !/^text\/|html|xml/.test(type)) return { id: url, error: `it is not a text page (${type.split(";")[0]})` };
+    const mediaType = type.split(";")[0].trim();
+    if (!res.ok || (mediaType && !/^text\/|html|xml/.test(mediaType))) {
+      res.body?.cancel().catch(() => {});
+      const error = res.ok ? `it is not a text page (${mediaType})` : `the server answered ${res.status}`;
+      return { id: url, error };
+    }
+    if (!res.body) return { id: url, text: "" };
     const reader = res.body.getReader();
     const chunks = [];
     let size = 0;
@@ -118,7 +123,7 @@ async function fetchOne(url, { fetchImpl, timeoutMs }) {
     }
     const charset = /charset\s*=\s*["']?([\w.:-]+)/.exec(type)?.[1];
     const { text: body, fallback } = decodeBytes(Buffer.concat(chunks), charset);
-    return { id: url, text: reduce(body, /html|xml/.test(type) || looksLikeHtml(body) ? "html" : "text"), ...(fallback ? { warning: FALLBACK(url) } : {}) };
+    return { id: url, text: reduce(body, /html|xml/.test(mediaType) || looksLikeHtml(body) ? "html" : "text"), ...(fallback ? { warning: FALLBACK(url) } : {}) };
   } catch (err) {
     const timedOut = err?.name === "TimeoutError" || err?.name === "AbortError";
     return { id: url, error: timedOut ? `no answer within ${timeoutMs / 1000} seconds` : `${err?.cause?.code || err?.message || "request failed"}` };

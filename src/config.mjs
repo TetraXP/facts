@@ -55,7 +55,7 @@ function list(value, where, what) {
   const items = Array.isArray(value) ? value : [value];
   for (const item of items) {
     if (typeof item !== "string" || item === "") {
-      throw new FactsError(`${where}: "${what}" must be a text or a list of texts. Fix it in the facts file.`);
+      throw new FactsError(`${where}: "${what}" must be a nonempty string or a list of nonempty strings.`);
     }
   }
   return items;
@@ -111,13 +111,14 @@ export function parseConfig(text, configPath) {
     throw new FactsError(`${label} is not plain text (it looks like UTF-16). Save the file as UTF-8 and run the check again.`);
   }
   if (text.charCodeAt(0) === 0xfeff) text = text.slice(1);
+  const json = stripComments(text);
   let raw;
   try {
-    raw = JSON.parse(stripComments(text));
+    raw = JSON.parse(json);
   } catch (err) {
     const byLine = /line (\d+) column/.exec(err.message);
     const at = /position (\d+)/.exec(err.message);
-    const n = byLine ? Number(byLine[1]) : at ? stripComments(text).slice(0, Number(at[1])).split("\n").length : 0;
+    const n = byLine ? Number(byLine[1]) : at ? json.slice(0, Number(at[1])).split("\n").length : 0;
     const why = err.message.replace(/\s+/g, " ").slice(0, 100);
     throw new FactsError(`${label} is not valid JSON${n ? ` near line ${n}` : ""} (${why}). Fix it, or run "facts init" in an empty folder to see a working example.`);
   }
@@ -132,6 +133,7 @@ export function parseConfig(text, configPath) {
   if (!Array.isArray(raw.facts) || raw.facts.length === 0) {
     throw new FactsError(`${label} has no facts. Add at least one entry to the "facts" list.`);
   }
+  const files = list(raw.files, label, "files");
   const urls = list(raw.urls, label, "urls");
   for (const url of urls) {
     if (!/^https?:\/\//i.test(url)) throw new FactsError(`${label}: the address ${JSON.stringify(url)} must start with http:// or https://.`);
@@ -169,7 +171,7 @@ export function parseConfig(text, configPath) {
       throw new FactsError(`${where}: "case_sensitive" must be true or false without quotes, not ${JSON.stringify(fact.case_sensitive)}.`);
     }
     const normalize = fact.normalize ?? (typeof fact.value === "number" ? "number" : "text");
-    if (!Object.hasOwn(NORMALISERS, normalize)) {
+    if (typeof normalize !== "string" || !Object.hasOwn(NORMALISERS, normalize)) {
       throw new FactsError(`${where}: "normalize" must be one of ${Object.keys(NORMALISERS).join(", ")}.`);
     }
     return {
@@ -183,7 +185,7 @@ export function parseConfig(text, configPath) {
   });
   return {
     label,
-    files: list(raw.files, label, "files").length ? list(raw.files, label, "files") : DEFAULT_FILES,
+    files: files.length ? files : DEFAULT_FILES,
     ignore: list(raw.ignore, label, "ignore"),
     urls,
     facts,
@@ -216,8 +218,7 @@ export const EXAMPLE = `// Run facts check from this directory. Paths are relati
       // $1,250.00 and 1250 compare equal.
       "normalize": "number",
       // Capture the price without the dollar sign.
-      "find": "(?:start|starting|from) (?:at )?\\\\$(\\\\d(?:[\\\\d,]*\\\\d)?(?:\\\\.\\\\d+)?[a-z]*)",
-      "never": ["old product name"]
+      "find": "(?:start|starting|from) (?:at )?\\\\$(\\\\d(?:[\\\\d,]*\\\\d)?(?:\\\\.\\\\d+)?[a-z]*)"
     },
     {
       "name": "support-phone",

@@ -130,3 +130,9 @@ test("binary files are skipped with a warning", async () => {
   assert.equal(result.ok, true);
   assert.match(result.warnings[0].message, /b\.txt was skipped because it is not a text file/);
 });
+
+test("overlapping required globs report a missing statement once per file", async () => {
+  const fact = { ...price, must_appear_in: ["*.md", "index.md"] };
+  const { result } = await check({ facts: [fact] }, { "index.md": "No prices yet." });
+  assert.deepEqual(result.problems.map((p) => p.source), ["index.md"]);
+});

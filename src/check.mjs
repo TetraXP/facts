@@ -13,28 +13,27 @@ function* matchesOf(re, text) {
 
 export async function runCheck(config, { offline = false, fetchImpl, timeoutMs } = {}) {
   const all = walk(config.baseDir);
-  const configRel = config.configPath.slice(config.baseDir.length + 1);
-  const skipIgnored = expand(ignoreGlobs(config.ignore), all);
-  const candidates = all.filter((f) => f !== configRel && !skipIgnored.includes(f));
+  const skipIgnored = new Set(expand(ignoreGlobs(config.ignore), all));
+  const candidates = all.filter((f) => f !== config.label && !skipIgnored.has(f));
   const wanted = new Set(expand(config.files, candidates));
 
   // must_appear_in files are read even when "files" does not list them.
   const required = new Map(); // fact name -> source ids
   for (const fact of config.facts) {
-    const ids = [];
+    const ids = new Set();
     for (const entry of fact.mustAppearIn) {
       if (/^https?:\/\//i.test(entry)) {
         if (!config.urls.includes(entry)) {
           throw new FactsError(`Fact "${fact.name}": must_appear_in lists ${entry}, which is not in "urls". Add it to "urls" too.`);
         }
-        ids.push(entry);
+        ids.add(entry);
         continue;
       }
       const hits = expand([entry], candidates);
       if (hits.length === 0) {
         throw new FactsError(`Fact "${fact.name}": must_appear_in "${entry}" matches no file. Check the name, or remove it.`);
       }
-      hits.forEach((h) => { wanted.add(h); ids.push(h); });
+      hits.forEach((h) => { wanted.add(h); ids.add(h); });
     }
     required.set(fact.name, ids);
   }
@@ -42,20 +41,25 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
   const sources = [];
   const problems = [];
   const warnings = [];
-  for (const rel of [...wanted].sort()) {
-    const s = readLocal(config.baseDir, rel);
-    if (s.skipped) warnings.push({ source: rel, message: `${rel} was skipped because ${s.skipped}.` });
-    else if (s.error) problems.push({ type: "unreadable", fact: null, source: rel, line: null, found: null, expected: null, sentence: null, message: `${rel} could not be read: ${s.error}.` });
-    else sources.push(s);
-  }
-  const wantsUrls = config.urls.length > 0 && !offline;
-  if (wantsUrls) {
-    for (const page of await fetchPages(config.urls, { fetchImpl, timeoutMs })) {
-      if (page.error) problems.push({ type: "unreadable", fact: null, source: page.id, line: null, found: null, expected: null, sentence: null, message: `${page.id} could not be read: ${page.error}.` });
-      else sources.push(page);
+  function addSource(source) {
+    const { id, skipped, error, warning } = source;
+    if (skipped) {
+      warnings.push({ source: id, message: `${id} was skipped because ${skipped}.` });
+    } else if (error) {
+      problems.push({
+        type: "unreadable", fact: null, source: id, line: null, found: null, expected: null, sentence: null,
+        message: `${id} could not be read: ${error}.`,
+      });
+    } else {
+      sources.push(source);
+      if (warning) warnings.push({ source: id, message: warning });
     }
   }
-  for (const s of sources) if (s.warning) warnings.push({ source: s.id, message: s.warning });
+  for (const rel of [...wanted].sort()) addSource(readLocal(config.baseDir, rel));
+  if (!offline && config.urls.length) {
+    const pages = await fetchPages(config.urls, { fetchImpl, timeoutMs });
+    pages.forEach(addSource);
+  }
   if (sources.length === 0 && problems.length === 0 && offline && config.urls.length > 0) {
     throw new FactsError(`There is nothing to check offline: ${config.label} lists only web pages ("urls") and no local file matched. Run it again without --offline.`);
   }
@@ -63,10 +67,10 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
     throw new FactsError(`No files matched the "files" patterns in ${config.label}, so there is nothing to check. Check the patterns, or run the command from the right folder.`);
   }
 
+  const sourceIds = new Set(sources.map((source) => source.id));
   let agree = 0;
   for (const fact of config.facts) {
     const want = NORMALISERS[fact.normalize](fact.value);
-    let seen = 0;
     const statedIn = new Set();
     for (const src of sources) {
       const lineOf = lineFinder(src.text);
@@ -79,7 +83,6 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
           const at = m.indices[group + 1][0];
           if (counted.has(at)) continue;
           counted.add(at);
-          seen++;
           statedIn.add(src.id);
           if (NORMALISERS[fact.normalize](captured) === want) { agree++; continue; }
           problems.push({
@@ -101,12 +104,12 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
       }
     }
     for (const id of required.get(fact.name)) {
-      if (id.startsWith("http") && !sources.some((s) => s.id === id)) continue; // Offline or unreadable.
+      if (!sourceIds.has(id) && config.urls.includes(id)) continue;
       if (!statedIn.has(id)) {
         problems.push({ type: "missing", fact: fact.name, source: id, line: null, found: null, expected: fact.value, sentence: null });
       }
     }
-    if (fact.finds.length > 0 && seen === 0 && required.get(fact.name).length === 0) {
+    if (fact.finds.length > 0 && statedIn.size === 0 && required.get(fact.name).size === 0) {
       warnings.push({ source: null, message: `Fact "${fact.name}": none of its find patterns matched anything. Either nothing states it, or the pattern no longer fits the wording.` });
     }
   }

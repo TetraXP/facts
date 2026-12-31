@@ -16,9 +16,10 @@ export function makeSite(files) {
 }
 
 export async function check(config, files, options) {
-  const dir = makeSite({ ...files, "facts.json": typeof config === "string" ? config : JSON.stringify(config) });
+  const text = typeof config === "string" ? config : JSON.stringify(config);
+  const dir = makeSite({ ...files, "facts.json": text });
   const path = join(dir, "facts.json");
-  const parsed = { ...parseConfig(typeof config === "string" ? config : JSON.stringify(config), path), configPath: path, baseDir: dir };
+  const parsed = { ...parseConfig(text, path), configPath: path, baseDir: dir };
   return { dir, config: parsed, result: await runCheck(parsed, options) };
 }
 
