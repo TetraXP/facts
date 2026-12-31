@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { loadConfig, FactsError, EXAMPLE } from "../src/config.mjs";
@@ -31,7 +31,8 @@ function parse(argv) {
     else if (a === "--help" || a === "-h") opts.command = "help";
     else if (a === "--version" || a === "-v") opts.command = "version";
     else if (a === "--config" || a === "-c") {
-      if (!args.length) throw new FactsError("--config needs a path, for example: facts check --config facts.json");
+      if (opts.command === "init") throw new FactsError("Use facts init [path] to choose the output file.");
+      if (!args[0] || args[0].startsWith("-")) throw new FactsError("--config needs a path, for example: facts check --config facts.json");
       opts.config = args.shift();
     } else if (a.startsWith("-")) throw new FactsError(`Unknown option ${a}. Run "facts --help" to see the options.`);
     else opts.rest.push(a);
@@ -48,15 +49,16 @@ async function main(argv) {
   }
   if (opts.command === "init") {
     if (opts.rest.length > 1) throw new FactsError("facts init accepts one output path.");
-    const target = resolve(opts.rest[0] || "facts.json");
-    if (existsSync(target)) throw new FactsError(`${opts.rest[0] || "facts.json"} already exists. Pass a different path to facts init.`);
+    const path = opts.rest[0] || "facts.json";
     try {
-      writeFileSync(target, EXAMPLE);
+      writeFileSync(path, EXAMPLE, { flag: "wx" });
     } catch (err) {
-      const why = err.code === "ENOENT" ? `the folder ${dirname(opts.rest[0])} does not exist, so create it first` : err.code || err.message;
-      throw new FactsError(`Cannot write ${opts.rest[0] || "facts.json"} (${why}). Pass another path.`);
+      if (err.code === "EEXIST") throw new FactsError(`${path} already exists. Pass a different path to facts init.`);
+      const why = err.code === "ENOENT" ? `the folder ${dirname(path)} does not exist, so create it first` : err.code || err.message;
+      throw new FactsError(`Cannot write ${path} (${why}). Pass another path.`);
     }
-    console.log(`Wrote ${opts.rest[0] || "facts.json"}. Edit the example facts, then run: facts check`);
+    const next = path === "facts.json" ? "facts check" : `facts check --config ${JSON.stringify(path)}`;
+    console.log(`Wrote ${path}. Edit the example facts, then run: ${next}`);
     return 0;
   }
   if (opts.command !== "check") throw new FactsError(`Unknown command "${opts.command}". Use "facts check" or "facts init".`);

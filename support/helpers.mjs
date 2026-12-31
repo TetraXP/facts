@@ -1,9 +1,14 @@
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, dirname } from "node:path";
 import { after } from "node:test";
 import { parseConfig } from "../src/config.mjs";
 import { runCheck } from "../src/check.mjs";
+
+export const bin = fileURLToPath(new URL("../bin/facts.mjs", import.meta.url));
+export const run = (cwd, ...args) => spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
 
 export function makeSite(files) {
   const dir = mkdtempSync(join(tmpdir(), "facts-test-"));

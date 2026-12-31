@@ -73,14 +73,33 @@ test("with no urls listed nothing is fetched", async () => {
   assert.equal(seen.length, 0);
 });
 
-test("no more than three requests at a time", async () => {
+test("fetches each page once, with at most three requests in flight", async () => {
+  const urls = Array.from({ length: 9 }, (_, i) => `https://example.com/p${i}`);
   let live = 0, peak = 0;
-  const slow = createServer((req, res) => { live++; peak = Math.max(peak, live); setTimeout(() => { live--; res.end("from $25"); }, 60); });
-  await new Promise((r) => slow.listen(0, "127.0.0.1", r));
-  const urls = Array.from({ length: 9 }, (_, i) => `http://127.0.0.1:${slow.address().port}/p${i}`);
-  await check({ urls, facts: [price] }, local);
-  slow.close();
-  assert.ok(peak <= 3 && peak >= 2, `peak was ${peak}`);
+  const requested = [];
+  const fetchImpl = async (url) => {
+    requested.push(url);
+    peak = Math.max(peak, ++live);
+    await new Promise(resolve => setImmediate(resolve));
+    live--;
+    return new Response("from $25");
+  };
+  const { result } = await check({ urls: [...urls, urls[0]], facts: [price] }, {}, { fetchImpl });
+  assert.equal(peak, 3);
+  assert.deepEqual(requested, urls);
+  assert.equal(result.summary.agree, urls.length);
+});
+
+test("only an undeclared Windows-1252 page warns about fallback decoding", async () => {
+  const urls = ["https://example.com/declared", "https://example.com/unknown"];
+  const fetchImpl = async (url) => new Response(Buffer.from("<p>from £20</p>", "latin1"), {
+    headers: { "content-type": url === urls[0] ? "text/html; charset=ISO-8859-1" : "text/html" },
+  });
+  const fact = { ...price, find: "from £(\\d+)" };
+  const { result } = await check({ urls, facts: [fact] }, {}, { fetchImpl });
+  assert.deepEqual(result.problems.map(p => [p.source, p.found]), urls.map(url => [url, "20"]));
+  assert.deepEqual(result.warnings.map(w => w.source), [urls[1]]);
+  assert.match(result.warnings[0].message, /is not valid UTF-8/);
 });
 
 test("must_appear_in can name a listed url", async () => {

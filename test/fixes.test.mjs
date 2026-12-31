@@ -3,15 +3,11 @@ import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { chmodSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { createServer } from "node:http";
-import { check, makeSite, price } from "../support/helpers.mjs";
+import { bin, check, makeSite, price, run } from "../support/helpers.mjs";
 import { parseConfig, EXAMPLE, FactsError } from "../src/config.mjs";
 import { htmlToText, markdownToText, NORMALISERS } from "../src/text.mjs";
 import { globToRegExp } from "../src/sources.mjs";
 
-const bin = fileURLToPath(new URL("../bin/facts.mjs", import.meta.url));
-const run = (cwd, ...args) => spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
 const parse = (text) => parseConfig(text, "/x/facts.json");
 const words = (html) => htmlToText(html).replace(/\s+/g, " ").trim();
 const tag = { name: "tag", value: "15", find: "start at \\$(\\d+)" };
@@ -46,9 +42,10 @@ test("author escapes and classes are not rewritten", async () => {
 });
 
 test("the shipped price pattern reads dollars and cents, thousands and suffixes", async () => {
-  const fact = { name: "p", value: 18, find: "\\$(\\d(?:[\\d,]*\\d)?(?:\\.\\d+)?[a-z]*)" };
-  const r = await found(fact, { "a.txt": "$18 ok. $18.00 ok. $18.50 x. $18,000 x. $18k x. $1,800 x. $18, ok" });
-  assert.deepEqual(r.problems.map((p) => p.found), ["18.50", "18,000", "18k", "1,800"]);
+  const { result: r } = await check(EXAMPLE, {
+    "a.txt": "from $25. from $25.00. from $25.50. from $25,000. from $25k. from $2,500. from $25, ok",
+  });
+  assert.deepEqual(r.problems.map((p) => p.found), ["25.50", "25,000", "25k", "2,500"]);
   assert.equal(r.summary.agree, 3);
 });
 
@@ -117,22 +114,6 @@ test("a Latin-1 file is read as Windows-1252 with a warning, not as All clear", 
   const out = JSON.parse(r.stdout);
   assert.equal(out.problems[0].found, "20");
   assert.match(out.warnings[0].message, /^a\.txt is not valid UTF-8, so it was read as Windows-1252/);
-});
-
-test("a fetched page honours the charset in its Content-Type header", async () => {
-  const server = createServer((req, res) => {
-    res.setHeader("content-type", req.url === "/h" ? "text/html; charset=ISO-8859-1" : "text/html");
-    res.end(Buffer.from("<p>from \xa320</p>", "latin1"));
-  });
-  await new Promise((r) => server.listen(0, "127.0.0.1", r));
-  const base = `http://127.0.0.1:${server.address().port}`;
-  try {
-    const fact = { name: "p", value: "25", find: "from £(\\d+)" };
-    const { result } = await check({ urls: [`${base}/h`, `${base}/n`], facts: [fact] }, { "a.txt": "from £25" });
-    assert.deepEqual(result.problems.map((p) => p.source), [`${base}/h`, `${base}/n`]);
-    assert.equal(result.warnings.length, 1);
-    assert.match(result.warnings[0].message, /\/n is not valid UTF-8/);
-  } finally { server.closeAllConnections?.(); server.close(); }
 });
 
 test("a JSON number value defaults to number normalising", async () => {

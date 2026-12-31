@@ -2,19 +2,11 @@ import { FactsError } from "./config.mjs";
 import { NORMALISERS, sentenceAround, lineFinder, stripControls } from "./text.mjs";
 import { walk, expand, readLocal, fetchPages } from "./sources.mjs";
 
-function* matchesOf(re, text) {
-  re.lastIndex = 0;
-  let m;
-  while ((m = re.exec(text))) {
-    if (m[0] === "") re.lastIndex++;
-    yield m;
-  }
-}
-
 function captures(patterns, text) {
   const byOffset = new Map();
   for (const { re } of patterns) {
-    for (const match of matchesOf(re, text)) {
+    re.lastIndex = 0;
+    for (const match of text.matchAll(re)) {
       const group = match.indices.findIndex((range, i) => i > 0 && range !== undefined);
       if (group === -1) continue;
       const [offset] = match.indices[group];
@@ -29,7 +21,7 @@ function captures(patterns, text) {
   return byOffset;
 }
 
-export async function runCheck(config, { offline = false, fetchImpl, timeoutMs } = {}) {
+function selectFiles(config) {
   const requiredFiles = config.facts.flatMap(f => f.mustAppearIn).filter(id => !/^https?:\/\//i.test(id));
   const candidates = walk(config.baseDir, {
     include: [...config.files, ...requiredFiles],
@@ -38,7 +30,7 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
   const wanted = new Set(expand(config.files, candidates));
 
   // must_appear_in files are read even when "files" does not list them.
-  const required = new Map(); // fact name -> source ids
+  const required = new Map();
   for (const fact of config.facts) {
     const ids = new Set();
     for (const entry of fact.mustAppearIn) {
@@ -58,6 +50,10 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
     required.set(fact.name, ids);
   }
 
+  return { files: [...wanted].sort(), required };
+}
+
+async function readSources(config, files, { offline, fetchImpl, timeoutMs }) {
   const sources = [];
   const problems = [];
   const warnings = [];
@@ -71,11 +67,11 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
         message: `${id} could not be read: ${error}.`,
       });
     } else {
-      sources.push(source);
+      sources.push({ id, text: source.text, lineOf: lineFinder(source.text) });
       if (warning) warnings.push({ source: id, message: warning });
     }
   }
-  for (const rel of [...wanted].sort()) addSource(readLocal(config.baseDir, rel));
+  for (const rel of files) addSource(readLocal(config.baseDir, rel));
   if (!offline && config.urls.length) {
     const pages = await fetchPages(config.urls, { fetchImpl, timeoutMs });
     pages.forEach(addSource);
@@ -87,29 +83,36 @@ export async function runCheck(config, { offline = false, fetchImpl, timeoutMs }
     throw new FactsError(`No files matched the "files" patterns in ${config.label}, so there is nothing to check. Check the patterns, or run the command from the right folder.`);
   }
 
+  return { sources, problems, warnings };
+}
+
+export async function runCheck(config, options = {}) {
+  const { files, required } = selectFiles(config);
+  const { sources, problems, warnings } = await readSources(config, files, options);
   const sourceIds = new Set(sources.map((source) => source.id));
   let agree = 0;
   for (const fact of config.facts) {
-    const want = NORMALISERS[fact.normalize](fact.value);
+    const normalize = NORMALISERS[fact.normalize];
+    const want = normalize(fact.value);
     const statedIn = new Set();
     for (const src of sources) {
-      const lineOf = lineFinder(src.text);
       const values = captures(fact.finds, src.text);
       if (values.size) statedIn.add(src.id);
       for (const [offset, { value, start, end }] of values) {
-        if (NORMALISERS[fact.normalize](value) === want) { agree++; continue; }
+        if (normalize(value) === want) { agree++; continue; }
         problems.push({
-          type: "different", fact: fact.name, source: src.id, line: lineOf(offset),
+          type: "different", fact: fact.name, source: src.id, line: src.lineOf(offset),
           found: value.trim(), expected: fact.value, sentence: sentenceAround(src.text, start, end),
         });
       }
       const forbidden = new Set();
       for (const { re } of fact.nevers) {
-        for (const m of matchesOf(re, src.text)) {
+        re.lastIndex = 0;
+        for (const m of src.text.matchAll(re)) {
           if (forbidden.has(m.index)) continue;
           forbidden.add(m.index);
           problems.push({
-            type: "forbidden", fact: fact.name, source: src.id, line: lineOf(m.index),
+            type: "forbidden", fact: fact.name, source: src.id, line: src.lineOf(m.index),
             found: m[0].trim(), expected: null, sentence: sentenceAround(src.text, m.index, m.index + m[0].length),
           });
         }

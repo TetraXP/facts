@@ -1,14 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
-import { makeSite } from "../support/helpers.mjs";
+import { makeSite, price, run } from "../support/helpers.mjs";
 
-const bin = fileURLToPath(new URL("../bin/facts.mjs", import.meta.url));
-const run = (cwd, ...args) => spawnSync(process.execPath, [bin, ...args], { cwd, encoding: "utf8" });
-const cfg = JSON.stringify({ facts: [{ name: "price", value: "25", find: "from \\$(\\d+)" }] });
+const cfg = JSON.stringify({ facts: [price] });
 
 test("exit 0 when everything agrees, and check is the default command", () => {
   const dir = makeSite({ "facts.json": cfg, "a.md": "from $25" });
@@ -84,4 +80,21 @@ test("an unexpected path never falls back to the default config", () => {
   assert.equal(result.stdout, "");
   assert.equal(run(dir, "init", "a.json", "b.json").status, 2);
   assert.equal(existsSync(join(dir, "a.json")), false);
+});
+
+test("init points to the selected config and rejects misplaced --config", () => {
+  const dir = makeSite({ "prices.txt": "from $25" });
+  const rejected = run(dir, "init", "--config", "project.json");
+  assert.equal(rejected.status, 2);
+  assert.equal(existsSync(join(dir, "facts.json")), false);
+  const created = run(dir, "init", "project.json");
+  assert.equal(created.status, 0);
+  assert.match(created.stdout, /facts check --config "project.json"/);
+  assert.equal(run(dir, "check", "--config", "project.json").status, 0);
+});
+
+test("--config needs a path before the next option", () => {
+  const r = run(makeSite({}), "--config", "--offline");
+  assert.equal(r.status, 2);
+  assert.match(r.stderr, /--config needs a path/);
 });
