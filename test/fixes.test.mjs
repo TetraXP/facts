@@ -1,12 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, symlinkSync, writeFileSync } from "node:fs";
+import fs, { chmodSync, symlinkSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import { join } from "node:path";
 import { bin, check, makeSite, price, run } from "../support/helpers.mjs";
 import { parseConfig, EXAMPLE, FactsError } from "../src/config.mjs";
 import { htmlToText, markdownToText, NORMALISERS } from "../src/text.mjs";
-import { globToRegExp } from "../src/sources.mjs";
+import { globToRegExp, readLocal } from "../src/sources.mjs";
 
 const parse = (text) => parseConfig(text, "/x/facts.json");
 const words = (html) => htmlToText(html).replace(/\s+/g, " ").trim();
@@ -174,12 +175,15 @@ test("case_sensitive must be a boolean", () => {
   assert.throws(() => parse(JSON.stringify({ facts: [{ name: "p", value: "1", find: "(1)", case_sensitive: "false" }] })), /"case_sensitive" must be true or false/);
 });
 
-test("an unreadable local file fails the run", { skip: process.getuid?.() === 0 }, async () => {
-  const dir = makeSite({ "facts.json": JSON.stringify({ facts: [price] }), "a.md": "from $25", "b.md": "from $25" });
+test("an unreadable required file fails once without a missing statement", { skip: process.getuid?.() === 0 || process.platform === "win32" }, () => {
+  const fact = { ...price, must_appear_in: ["b.md"] };
+  const dir = makeSite({ "facts.json": JSON.stringify({ facts: [fact] }), "a.md": "from $25", "b.md": "from $25" });
   chmodSync(join(dir, "b.md"), 0);
-  const r = run(dir);
+  const r = run(dir, "--json");
   assert.equal(r.status, 1);
-  assert.match(r.stdout, /b\.md could not be read: EACCES/);
+  const { problems } = JSON.parse(r.stdout);
+  assert.deepEqual(problems.map(p => p.type), ["unreadable"]);
+  assert.match(problems[0].message, /b\.md could not be read: EACCES/);
 });
 
 test("overlapping find patterns report one statement once", async () => {
@@ -230,5 +234,23 @@ test("an unreadable directory blocks checks only when it could contain selected 
     }
   } finally {
     chmodSync(emails, 0o700);
+  }
+});
+
+test("a file that grows past 5 MB between stat and read is skipped", (t) => {
+  const dir = makeSite({ "page.txt": "from $25" });
+  const file = join(dir, "page.txt");
+  const stat = fs.statSync;
+  const statWithGrowth = t.mock.method(fs, "statSync", (path, ...args) => {
+    const snapshot = stat(path, ...args);
+    if (path === file) writeFileSync(file, Buffer.alloc(5_000_001, 65));
+    return snapshot;
+  });
+  syncBuiltinESMExports();
+  try {
+    assert.equal(readLocal(dir, "page.txt").skipped, "it is larger than 5 MB");
+  } finally {
+    statWithGrowth.mock.restore();
+    syncBuiltinESMExports();
   }
 });

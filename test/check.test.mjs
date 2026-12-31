@@ -153,3 +153,7 @@ test("wrapped prices point to the line with the value", async () => {
   const { result } = await check({ facts: [price] }, { "a.md": "from\n$20" });
   assert.equal(result.problems[0].line, 2);
 });
+
+test("when all matches are skipped, the error explains why", async () => {
+  await assert.rejects(check({ facts: [price] }, { "binary.txt": "from $25\0" }), /binary\.txt was skipped because it is not a text file/);
+});

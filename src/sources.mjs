@@ -106,8 +106,9 @@ export function expand(globs, allFiles) {
 export function readLocal(baseDir, rel) {
   const full = join(baseDir, rel);
   try {
-    if (statSync(full).size > MAX_BYTES) return { id: rel, skipped: "it is larger than 5 MB" };
-    const buf = readFileSync(full);
+    // The file can grow between the size check and the read.
+    const buf = statSync(full).size > MAX_BYTES ? null : readFileSync(full);
+    if (!buf || buf.byteLength > MAX_BYTES) return { id: rel, skipped: "it is larger than 5 MB" };
     if (buf.subarray(0, 8000).includes(0)) return { id: rel, skipped: "it is not a text file" };
     const { text, fallback } = decodeBytes(buf);
     const kind = /\.(liquid|njk|twig|jinja2?|j2)$/i.test(rel) ? "template"
@@ -136,12 +137,19 @@ async function fetchOne(url, { fetchImpl, timeoutMs }) {
     const reader = res.body.getReader();
     const chunks = [];
     let size = 0;
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.length;
-      if (size > MAX_BYTES) { await reader.cancel(); return { id: url, error: "the page is larger than 5 MB" }; }
-      chunks.push(value);
+    try {
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        size += value.byteLength;
+        if (size > MAX_BYTES) {
+          reader.cancel().catch(() => {});
+          return { id: url, error: "the page is larger than 5 MB" };
+        }
+        chunks.push(value);
+      }
+    } finally {
+      reader.releaseLock();
     }
     const charset = /charset\s*=\s*["']?([\w.:-]+)/.exec(type)?.[1];
     const { text: body, fallback } = decodeBytes(Buffer.concat(chunks), charset);

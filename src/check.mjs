@@ -76,10 +76,11 @@ async function readSources(config, files, { offline, fetchImpl, timeoutMs }) {
     const pages = await fetchPages(config.urls, { fetchImpl, timeoutMs });
     pages.forEach(addSource);
   }
-  if (sources.length === 0 && problems.length === 0 && offline && config.urls.length > 0) {
-    throw new FactsError(`There is nothing to check offline: ${config.label} lists only web pages ("urls") and no local file matched. Run it again without --offline.`);
-  }
   if (sources.length === 0 && problems.length === 0) {
+    if (warnings.length) throw new FactsError(`All matching files were skipped. ${warnings[0].message}`);
+    if (offline && config.urls.length) {
+      throw new FactsError(`There is nothing to check offline: ${config.label} lists only web pages ("urls") and no local file matched. Run it again without --offline.`);
+    }
     throw new FactsError(`No files matched the "files" patterns in ${config.label}, so there is nothing to check. Check the patterns, or run the command from the right folder.`);
   }
 
@@ -89,7 +90,10 @@ async function readSources(config, files, { offline, fetchImpl, timeoutMs }) {
 export async function runCheck(config, options = {}) {
   const { files, required } = selectFiles(config);
   const { sources, problems, warnings } = await readSources(config, files, options);
-  const sourceIds = new Set(sources.map((source) => source.id));
+  const unavailable = new Set(problems.map(p => p.source));
+  if (options.offline) {
+    for (const url of config.urls) unavailable.add(url);
+  }
   let agree = 0;
   for (const fact of config.facts) {
     const normalize = NORMALISERS[fact.normalize];
@@ -119,7 +123,7 @@ export async function runCheck(config, options = {}) {
       }
     }
     for (const id of required.get(fact.name)) {
-      if (!sourceIds.has(id) && config.urls.includes(id)) continue;
+      if (unavailable.has(id)) continue;
       if (!statedIn.has(id)) {
         problems.push({ type: "missing", fact: fact.name, source: id, line: null, found: null, expected: fact.value, sentence: null });
       }

@@ -56,3 +56,13 @@ test("the example written by init is a valid, working config", () => {
   const m = cfg.facts[0].finds[0].re.exec("Prints start at $25.");
   assert.equal(m[1], "25");
 });
+
+test("comment and trailing comma support does not hide malformed JSON", () => {
+  assert.throws(() => parse(fact({}) + "\n/* not closed"), /not valid JSON near line 2/);
+  assert.throws(() => parse('{"files": [/* none */,], "facts": [{"name":"old","never":"stale"}]}'), /not valid JSON/);
+  assert.throws(() => parse('{"facts": [{,}]}'), /not valid JSON/);
+});
+
+test("an incomplete URL is a config error even before fetching", () => {
+  assert.throws(() => parse('{"urls":["https://"],"facts":[{"name":"old","never":"stale"}]}'), /https:\/\/.*valid URL/);
+});

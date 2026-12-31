@@ -132,3 +132,22 @@ test("rejected HTTP responses release the body without consuming it", async () =
     assert.equal(cancelled, true);
   }
 });
+
+test("oversized pages release the reader even when cancellation fails or stalls", { timeout: 2000 }, async () => {
+  for (const mode of ["reject", "stall"]) {
+    let cancelled = false;
+    const body = new ReadableStream({
+      start(controller) { controller.enqueue(new Uint8Array(5_000_001)); },
+      cancel() {
+        cancelled = true;
+        if (mode === "reject") throw new Error("cancel failed");
+        return new Promise(() => {});
+      },
+    });
+    const fetchImpl = async () => new Response(body);
+    const { result } = await check({ urls: ["https://example.com/"], facts: [price] }, {}, { fetchImpl });
+    assert.match(result.problems[0].message, /the page is larger than 5 MB/);
+    assert.equal(cancelled, true);
+    assert.equal(body.locked, false);
+  }
+});

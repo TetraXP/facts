@@ -27,8 +27,8 @@ export function stripComments(text) {
       i--;
     } else if (c === "/" && next === "*") {
       const end = text.indexOf("*/", i + 2);
-      const stop = end === -1 ? text.length : end + 2;
-      for (; i < stop; i++) out += text[i] === "\n" ? "\n" : " ";
+      if (end === -1) { out += text.slice(i); break; }
+      for (; i < end + 2; i++) out += text[i] === "\n" ? "\n" : " ";
       i--;
     } else out += c;
   }
@@ -44,7 +44,10 @@ export function stripComments(text) {
     else if (c === ",") {
       let j = i + 1;
       while (j < out.length && /\s/.test(out[j])) j++;
-      result += out[j] === "]" || out[j] === "}" ? " " : c;
+      let k = i - 1;
+      while (k >= 0 && /\s/.test(out[k])) k--;
+      const trailing = (out[j] === "]" || out[j] === "}") && out[k] !== "[" && out[k] !== "{";
+      result += trailing ? " " : c;
     } else result += c;
   }
   return result;
@@ -137,6 +140,7 @@ export function parseConfig(text, configPath) {
   const urls = list(raw.urls, label, "urls");
   for (const url of urls) {
     if (!/^https?:\/\//i.test(url)) throw new FactsError(`${label}: the address ${JSON.stringify(url)} must start with http:// or https://.`);
+    if (!URL.canParse(url)) throw new FactsError(`${label}: ${JSON.stringify(url)} is not a valid URL.`);
   }
   const seen = new Set();
   const facts = raw.facts.map((entry, i) => {
